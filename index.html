@@ -1,1 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f5">
+  <meta name="description" content="A simple, private sales, inventory and profit dashboard for independent shops.">
+  <title>ShopGrowth — Small business, in focus</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17241f;
+      --muted: #78827d;
+      --line: #e8ebe7;
+      --paper: #fff;
+      --canvas: #f6f7f5;
+      --green: #245c45;
+      --green-dark: #193f30;
+      --green-soft: #e9f2ec;
+      --lime: #d3ef9c;
+      --gold: #f4eddd;
+      --red: #b94a48;
+      --shadow: 0 2px 12px rgba(27, 44, 35, .045);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(71, 133, 100, .25); outline-offset: 2px; }
+    .app { min-height: 100vh; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; width: 238px; padding: 27px 16px 18px; background: var(--paper); border-right: 1px solid var(--line); display: flex; flex-direction: column; z-index: 5; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px; margin: 0 0 40px; }
+    .brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: var(--lime); background: var(--green); }
+    .brand-name { font-size: 16px; font-weight: 750; letter-spacing: -.5px; }
+    .brand-name span { display: block; color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: .45px; margin-top: 2px; }
+    .nav-label { color: #a0a9a3; padding: 0 12px; margin: 0 0 10px; font-size: 10px; text-transform: uppercase; letter-spacing: 1.25px; font-weight: 700; }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; color: #65716a; border: 0; border-radius: 9px; background: transparent; text-align: left; font-size: 13px; font-weight: 570; transition: background .15s, color .15s; }
+    .nav-link:hover { background: #f5f7f4; color: var(--ink); }
+    .nav-link.active { background: var(--green-soft); color: var(--green); font-weight: 680; }
+    .nav-link svg { width: 18px; height: 18px; flex: 0 0 auto; }
+    .sidebar-bottom { margin-top: auto; }
+    .privacy-note { margin: 0 3px 14px; padding: 13px 12px; background: #f7f8f6; border-radius: 10px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .privacy-note strong { display: block; color: #526159; font-size: 11px; margin-bottom: 3px; }
+    .profile { display: flex; align-items: center; gap: 10px; padding: 12px 9px 0; border-top: 1px solid var(--line); }
+    .avatar { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: var(--green); background: var(--green-soft); font-weight: 750; font-size: 11px; }
+    .profile strong { display: block; font-size: 12px; }
+    .profile small { color: var(--muted); font-size: 10px; }
+    .main { margin-left: 238px; min-height: 100vh; }
+    .topbar { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 42px; background: rgba(255,255,255,.82); border-bottom: 1px solid var(--line); }
+    .breadcrumb { color: var(--muted); font-size: 12px; }
+    .breadcrumb strong { color: var(--ink); font-weight: 650; }
+    .top-actions { display: flex; align-items: center; gap: 11px; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; top: 10px; left: 11px; color: #8e9891; }
+    .search { width: 218px; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font-size: 12px; }
+    .search::placeholder { color: #a2aaa4; }
+    .currency-select { width: 160px; min-width: 160px; height: 36px; padding: 0 8px; color: #56635b; border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 11px; }
+    .icon-button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); background: white; border-radius: 8px; color: #66716a; }
+    .icon-button:hover { color: var(--green); background: #f9fbf9; }
+    .content { width: min(1190px, 100%); padding: 34px 42px 60px; margin: 0 auto; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 27px; }
+    .eyebrow { color: var(--green); text-transform: uppercase; letter-spacing: 1.4px; font-size: 10px; font-weight: 750; margin-bottom: 8px; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 31px); letter-spacing: -1.05px; line-height: 1.12; font-weight: 720; }
+    .page-subtitle { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+    .heading-actions { display: flex; align-items: center; gap: 9px; }
+    .button { min-height: 37px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border: 1px solid transparent; border-radius: 8px; font-size: 12px; font-weight: 650; transition: .15s; white-space: nowrap; }
+    .button-primary { background: var(--green); color: white; }
+    .button-primary:hover { background: var(--green-dark); }
+    .button-secondary { border-color: var(--line); background: white; color: #526057; }
+    .button-secondary:hover { border-color: #bfc9c1; color: var(--green); }
+    .button-danger { color: var(--red); border-color: #f0d7d6; background: #fffafa; }
+    .button svg { width: 15px; height: 15px; }
+    .select-control { height: 36px; min-width: 130px; padding: 0 30px 0 11px; color: #56635b; border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 12px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 17px; }
+    .stat-card, .panel, .table-panel { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+    .stat-card { min-height: 124px; padding: 17px 18px 15px; }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .stat-label { color: var(--muted); font-size: 11px; font-weight: 560; }
+    .stat-icon { width: 29px; height: 29px; display: grid; place-items: center; color: var(--green); background: #eff5ef; border-radius: 8px; }
+    .stat-icon svg { width: 15px; height: 15px; }
+    .stat-value { margin-top: 13px; font-size: 25px; font-weight: 720; letter-spacing: -.85px; }
+    .stat-foot { margin-top: 6px; color: var(--muted); font-size: 10px; }
+    .positive { color: #40805b; font-weight: 650; }
+    .negative { color: var(--red); font-weight: 650; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(245px, .92fr); gap: 15px; margin-bottom: 16px; }
+    .panel { padding: 19px 20px; min-width: 0; }
+    .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .panel-title { margin: 0; font-size: 13px; font-weight: 690; letter-spacing: -.15px; }
+    .panel-caption { color: var(--muted); margin: 5px 0 0; font-size: 10px; }
+    .legend { display: flex; align-items: center; gap: 13px; color: #7c8780; font-size: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; background: #91b99c; }
+    .legend .profit-dot { background: #d2e99b; }
+    .chart-wrap { margin-top: 17px; height: 220px; position: relative; }
+    .chart-wrap svg { width: 100%; height: 100%; overflow: visible; }
+    .chart-label { fill: #9aa39d; font-size: 9px; font-family: inherit; }
+    .chart-gridline { stroke: #edf0ed; stroke-width: 1; }
+    .chart-bar { fill: #98bca0; transition: fill .15s; }
+    .chart-bar:hover { fill: #4a805f; }
+    .chart-profit { fill: none; stroke: #c1df82; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-point { fill: white; stroke: #9dbd67; stroke-width: 2; }
+    .expense-list { display: grid; gap: 17px; margin-top: 24px; }
+    .expense-row { display: grid; gap: 7px; }
+    .expense-row-head { display: flex; justify-content: space-between; gap: 10px; font-size: 10px; }
+    .expense-row-head span:first-child { color: #647168; }
+    .expense-row-head strong { font-weight: 650; }
+    .progress { height: 5px; border-radius: 5px; overflow: hidden; background: #eff2ef; }
+    .progress i { display: block; height: 100%; border-radius: inherit; background: #8fb69a; }
+    .view-all { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 10px; text-decoration: none; font-weight: 650; border: 0; background: none; padding: 0; }
+    .view-all:hover { color: var(--green-dark); }
+    .table-panel { overflow: hidden; }
+    .table-toolbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .table-toolbar .panel-caption { margin: 4px 0 0; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    th { padding: 12px 17px; color: #89938c; background: #fbfcfb; font-size: 9px; letter-spacing: .7px; font-weight: 700; text-transform: uppercase; }
+    td { padding: 13px 17px; border-top: 1px solid #eff1ef; color: #556159; font-size: 11px; }
+    tbody tr:hover { background: #fcfdfc; }
+    td strong { color: #27372e; font-weight: 650; }
+    .table-primary { display: flex; align-items: center; gap: 9px; }
+    .item-avatar { width: 30px; height: 30px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #52755e; background: #edf3ee; font-size: 9px; font-weight: 750; }
+    .table-primary small { display: block; margin-top: 3px; color: #909a93; font-size: 9px; }
+    .badge { display: inline-flex; align-items: center; border-radius: 20px; padding: 4px 8px; background: #edf4ee; color: #4b7856; font-size: 9px; font-weight: 650; }
+    .badge-warning { color: #99732c; background: #faf3e2; }
+    .badge-danger { color: #ae4e4b; background: #faeaea; }
+    .row-actions { display: flex; justify-content: flex-end; gap: 4px; opacity: .48; }
+    tr:hover .row-actions { opacity: 1; }
+    .row-action { width: 27px; height: 27px; display: grid; place-items: center; background: transparent; border: 0; border-radius: 6px; color: #65736a; }
+    .row-action:hover { background: #edf3ee; color: var(--green); }
+    .empty-state { padding: 40px 18px; text-align: center; color: var(--muted); font-size: 12px; }
+    .empty-state strong { display: block; margin-bottom: 5px; color: #4c5c52; }
+    .content-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .report-summary { display: flex; gap: 25px; margin-top: 17px; }
+    .report-summary span { display: block; color: var(--muted); font-size: 10px; }
+    .report-summary strong { display: block; margin-top: 5px; font-size: 18px; letter-spacing: -.4px; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(17, 29, 22, .42); }
+    .modal { width: min(480px, 100%); max-height: min(90vh, 760px); overflow-y: auto; padding: 23px; border-radius: 14px; background: white; box-shadow: 0 20px 70px rgba(17, 29, 22, .2); }
+    .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
+    .modal-header h2 { margin: 0; font-size: 19px; letter-spacing: -.5px; }
+    .modal-header p { color: var(--muted); margin: 5px 0 0; font-size: 11px; }
+    .modal-close { width: 30px; height: 30px; border: 0; border-radius: 7px; background: #f5f7f5; color: #65716a; font-size: 19px; line-height: 1; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #526057; font-size: 10px; font-weight: 650; }
+    .field input, .field select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #e1e6e1; border-radius: 7px; background: white; color: var(--ink); font-size: 12px; }
+    .field input::placeholder { color: #a7afa9; }
+    .form-help { margin: 1px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 21px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; max-width: min(400px, calc(100vw - 32px)); padding: 12px 15px; color: white; background: #243d30; border-radius: 9px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 12px; animation: arrive .2s ease-out; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .mobile-brand { display: none; }
+    @media (max-width: 1050px) {
+      .sidebar { width: 205px; }
+      .main { margin-left: 205px; }
+      .topbar { padding: 0 27px; }
+      .content { padding-right: 27px; padding-left: 27px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .sidebar { inset: auto 0 0; width: auto; height: 65px; padding: 5px 8px max(5px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); background: rgba(255,255,255,.97); }
+      .brand, .nav-label, .sidebar-bottom { display: none; }
+      .nav-list { height: 100%; display: flex; align-items: stretch; justify-content: space-around; gap: 2px; }
+      .nav-link { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 7px; font-size: 9px; }
+      .nav-link svg { width: 18px; height: 18px; }
+      .main { margin: 0; padding-bottom: 66px; }
+      .topbar { height: 58px; padding: 0 17px; }
+      .breadcrumb { display: none; }
+      .mobile-brand { display: flex; align-items: center; gap: 8px; font-weight: 750; font-size: 13px; }
+      .mobile-brand .brand-mark { width: 29px; height: 29px; border-radius: 9px; }
+      .mobile-brand .brand-mark svg { width: 16px; }
+      .top-actions { gap: 7px; }
+      .search { width: min(38vw, 185px); height: 34px; }
+      .search-wrap svg { top: 9px; }
+      .top-actions .icon-button { display: none; }
+      .currency-select { width: 100px; min-width: 100px; }
+      .content { padding: 25px 16px 35px; }
+      .page-heading { align-items: flex-start; margin-bottom: 20px; }
+      .heading-actions { flex-direction: column; align-items: flex-end; }
+      .heading-actions .select-control { min-width: 115px; }
+      .heading-actions .button { padding: 0 10px; font-size: 11px; }
+      .stats-grid { gap: 9px; margin-bottom: 11px; }
+      .stat-card { min-height: 111px; padding: 13px; }
+      .stat-value { font-size: 21px; margin-top: 11px; }
+      .dashboard-grid, .content-grid { grid-template-columns: 1fr; gap: 11px; }
+      .panel { padding: 16px; }
+      .chart-wrap { height: 195px; }
+      .table-toolbar { padding: 12px 14px; }
+      th, td { padding-right: 13px; padding-left: 13px; }
+    }
+    @media (max-width: 390px) {
+      .nav-link { font-size: 8px; }
+      .search { width: min(27vw, 112px); }
+      .currency-select { width: 72px; min-width: 72px; padding-left: 5px; padding-right: 4px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-icon { width: 25px; height: 25px; }
+      .stat-label { font-size: 10px; }
+      .legend { gap: 7px; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.2 12l3.6 3.2L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 7H20v5.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="brand-name">ShopGrowth<span>SMALL BUSINESS, IN FOCUS</span></div>
+      </div>
+      <p class="nav-label">Workspace</p>
+      <nav class="nav-list" id="navigation"></nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><strong>Your business, your data.</strong>Records stay in this browser on this device. Nothing is sent to a server.</div>
+        <div class="profile"><div class="avatar">SG</div><div><strong>My shop</strong><small>Business workspace</small></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace&nbsp; / &nbsp;<strong id="breadcrumb">Overview</strong></div>
+        <div class="mobile-brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.2 12l3.6 3.2L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 7H20v5.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>ShopGrowth</div>
+        <div class="top-actions">
+          <label class="search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input class="search" id="search" type="search" placeholder="Search records..." aria-label="Search current records"></label>
+          <select class="currency-select" id="currency-select" aria-label="Display currency" title="Changes the currency format; amounts are not converted">
+            <option value="USD">USD — US Dollar</option>
+            <option value="EUR">EUR — Euro</option>
+            <option value="GBP">GBP — British Pound</option>
+            <option value="JPY">JPY — Japanese Yen</option>
+            <option value="CNY">CNY — Chinese Yuan</option>
+            <option value="NPR">NPR — Nepalese Rupee</option>
+            <option value="INR">INR — Indian Rupee</option>
+            <option value="CAD">CAD — Canadian Dollar</option>
+            <option value="AUD">AUD — Australian Dollar</option>
+            <option value="CHF">CHF — Swiss Franc</option>
+          </select>
+          <button class="icon-button" id="clear-data" aria-label="Reset all values to zero" title="Reset all values to zero"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
+        </div>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+  <div id="overlay"></div>
+  <div id="toast-region" aria-live="polite"></div>
+  <script>
+    (() => {
+      "use strict";
+      const STORAGE_KEY = "shopgrowth-manager-v1";
+      const supportedCurrencies = new Set(["USD", "EUR", "GBP", "JPY", "CNY", "NPR", "INR", "CAD", "AUD", "CHF"]);
+      let currencyCode = "USD";
+      let currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+      const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+      const today = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const uid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+      const money = (value) => currency.format(Number(value) || 0);
+      const formatDate = (value) => {
+        if (!value) return "—";
+        const [year, month, day] = value.split("-").map(Number);
+        return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(year, month - 1, day));
+      };
+      const icon = (name, size = 17) => {
+        const paths = {
+          overview: '<rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/>',
+          sales: '<path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 6-7"/><path d="M16 6h5v5"/>',
+          purchases: '<path d="M4 5h16l-1.5 14h-13L4 5Z"/><path d="M9 9a3 3 0 0 0 6 0M3 5h18"/>',
+          expenses: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
+          inventory: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5M12 13v8"/>',
+          reports: '<path d="M4 19V5M4 19h17"/><path d="m7 15 4-5 3 2 5-7"/>',
+          plus: '<path d="M12 5v14M5 12h14"/>',
+          arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+          up: '<path d="m5 15 7-7 7 7"/>',
+          search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>',
+          edit: '<path d="m16 4 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/>',
+          delete: '<path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/>'
+        };
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
+      };
+      const navItems = [
+        ["dashboard", "Overview", "overview"],
+        ["sales", "Sales", "sales"],
+        ["purchases", "Purchases", "purchases"],
+        ["expenses", "Expenses", "expenses"],
+        ["inventory", "Products", "inventory"],
+        ["reports", "Reports", "reports"]
+      ];
+      const makeEmptyState = () => ({ settings: { currency: currencyCode }, items: [], sales: [], purchases: [], expenses: [] });
+      let state;
+      let page = "dashboard";
+      let chartRange = "30";
+      let reportRange = "month";
+      let searchTerm = "";
+      let toastTimer;
+      let storageProblem = false;
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        state = saved ? JSON.parse(saved) : makeEmptyState();
+        if (!state || !Array.isArray(state.items) || !Array.isArray(state.sales) || !Array.isArray(state.purchases) || !Array.isArray(state.expenses)) state = makeEmptyState();
+      } catch {
+        state = makeEmptyState();
+        storageProblem = true;
+      }
+      if (!state.settings || typeof state.settings !== "object" || Array.isArray(state.settings)) state.settings = {};
+      currencyCode = supportedCurrencies.has(state.settings.currency) ? state.settings.currency : "USD";
+      state.settings.currency = currencyCode;
+      currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
 
+      const save = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch {
+          notify("Could not save your changes in this browser. Check available storage and try again.");
+          return false;
+        }
+      };
+      const notify = (message) => {
+        const region = document.getElementById("toast-region");
+        region.innerHTML = `<div class="toast" role="status">${esc(message)}</div>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { region.innerHTML = ""; }, 3800);
+      };
+      const itemById = (id) => state.items.find((item) => item.id === id);
+      const revenue = (sale) => Number(sale.quantity) * Number(sale.unitPrice);
+      const costOfGoods = (sale) => Number(sale.quantity) * Number(sale.unitCost);
+      const expenseTotal = (list) => list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const monthToDate = (list) => list.filter((item) => item.date && item.date.slice(0, 7) === today().slice(0, 7));
+      const sumRevenue = (list) => list.reduce((sum, item) => sum + revenue(item), 0);
+      const sumCOGS = (list) => list.reduce((sum, item) => sum + costOfGoods(item), 0);
+      const profitOn = (sales, expenses) => sumRevenue(sales) - sumCOGS(sales) - expenseTotal(expenses);
+      const sorted = (list) => [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const filtered = (list, fields) => sorted(list).filter((record) => !searchTerm || fields.some((field) => String(record[field] ?? "").toLowerCase().includes(searchTerm)));
+      const optionItems = (selected = "") => state.items.map((item) => `<option value="${esc(item.id)}" ${item.id === selected ? "selected" : ""}>${esc(item.name)} — ${number.format(item.quantity)} in stock</option>`).join("");
+      const statCard = (label, amount, description, glyph, footClass = "") => `<article class="stat-card"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon">${icon(glyph, 16)}</span></div><div class="stat-value">${amount}</div><div class="stat-foot ${footClass}">${description}</div></article>`;
+      const pageHeader = (eyebrow, title, subtitle, actions = "") => `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p class="page-subtitle">${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
+      const addButton = (label, type) => `<button class="button button-primary" data-add="${type}">${icon("plus", 15)}${label}</button>`;
+
+      function renderNavigation() {
+        document.getElementById("navigation").innerHTML = navItems.map(([id, label, glyph]) => `<button class="nav-link ${page === id ? "active" : ""}" data-page="${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(glyph, 18)}<span>${label}</span></button>`).join("");
+        document.getElementById("breadcrumb").textContent = navItems.find(([id]) => id === page)?.[1] || "Overview";
+      }
+      function trendSeries(range) {
+        const points = [];
+        const now = new Date();
+        if (range === "12") {
+          for (let offset = 11; offset >= 0; offset--) {
+            const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+            points.push({ key, label: date.toLocaleDateString(undefined, { month: "short" }), sales: 0, profit: 0 });
+          }
+          const map = new Map(points.map((point) => [point.key, point]));
+          state.sales.forEach((sale) => {
+            const point = map.get(String(sale.date).slice(0, 7));
+            if (point) { point.sales += revenue(sale); point.profit += revenue(sale) - costOfGoods(sale); }
+          });
+          state.expenses.forEach((expense) => {
+            const point = map.get(String(expense.date).slice(0, 7));
+            if (point) point.profit -= Number(expense.amount) || 0;
+          });
+          return points;
+        }
+        const days = Number(range);
+        for (let offset = days - 1; offset >= 0; offset--) {
+          const date = new Date(now);
+          date.setDate(date.getDate() - offset);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+          points.push({ key, label: days === 7 ? date.toLocaleDateString(undefined, { weekday: "short" }) : date.toLocaleDateString(undefined, { month: "short", day: "numeric" }), sales: 0, profit: 0 });
+        }
+        const map = new Map(points.map((point) => [point.key, point]));
+        state.sales.forEach((sale) => {
+          const point = map.get(sale.date);
+          if (point) { point.sales += revenue(sale); point.profit += revenue(sale) - costOfGoods(sale); }
+        });
+        state.expenses.forEach((expense) => {
+          const point = map.get(expense.date);
+          if (point) point.profit -= Number(expense.amount) || 0;
+        });
+        return points;
+      }
+      function renderChart(range, width = 660) {
+        const series = trendSeries(range);
+        width = Math.max(220, Math.round(width));
+        const height = 220, left = 37, right = 9, top = 14, bottom = 25;
+        const chartWidth = width - left - right, chartHeight = height - top - bottom;
+        const max = Math.max(100, ...series.map((point) => Math.max(point.sales, point.profit, 0))) * 1.14;
+        const min = Math.min(0, ...series.map((point) => point.profit)) * 1.14;
+        const valueRange = max - min;
+        const y = (value) => top + chartHeight - ((value - min) / valueRange) * chartHeight;
+        const step = chartWidth / series.length;
+        const barWidth = Math.max(3, Math.min(20, step * .5));
+        const labelStep = Math.max(1, Math.ceil(series.length / 7));
+        const grid = [0, .5, 1].map((ratio) => {
+          const position = top + chartHeight * ratio;
+          const value = max - valueRange * ratio;
+          return `<line class="chart-gridline" x1="${left}" y1="${position}" x2="${width - right}" y2="${position}"/><text class="chart-label" x="${left - 7}" y="${position + 3}" text-anchor="end">${esc(currency.format(value).replace(/\.00$/, ""))}</text>`;
+        }).join("");
+        const bars = series.map((point, index) => {
+          const x = left + index * step + (step - barWidth) / 2;
+          const barHeight = Math.abs(y(0) - y(point.sales));
+          return `<rect class="chart-bar" x="${x.toFixed(1)}" y="${Math.min(y(0), y(point.sales)).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="${Math.min(4, barWidth / 2)}"><title>${esc(point.label)} · Revenue ${esc(money(point.sales))}</title></rect>${index % labelStep === 0 || index === series.length - 1 ? `<text class="chart-label" x="${(left + index * step + step / 2).toFixed(1)}" y="${height - 5}" text-anchor="middle">${esc(point.label)}</text>` : ""}`;
+        }).join("");
+        const points = series.map((point, index) => `${(left + index * step + step / 2).toFixed(1)},${y(point.profit).toFixed(1)}`).join(" ");
+        const circles = series.map((point, index) => `<circle class="chart-point" cx="${(left + index * step + step / 2).toFixed(1)}" cy="${y(point.profit).toFixed(1)}" r="2.7"><title>${esc(point.label)} · Net profit ${esc(money(point.profit))}</title></circle>`).join("");
+        return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Sales revenue bars and net profit trend">${grid}${bars}<polyline class="chart-profit" points="${points}"/>${circles}</svg>`;
+      }
+      function renderExpensesBreakdown() {
+        const buckets = new Map();
+        state.expenses.forEach((expense) => buckets.set(expense.category || "Other", (buckets.get(expense.category || "Other") || 0) + Number(expense.amount || 0)));
+        const entries = [...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const max = Math.max(1, ...entries.map((entry) => entry[1]));
+        return entries.length ? entries.map(([category, amount]) => `<div class="expense-row"><div class="expense-row-head"><span>${esc(category)}</span><strong>${money(amount)}</strong></div><div class="progress"><i style="width:${Math.max(4, amount / max * 100)}%"></i></div></div>`).join("") : `<div class="empty-state">Your expense categories will appear here.</div>`;
+      }
+      function recentSalesTable(list) {
+        if (!list.length) return `<div class="empty-state"><strong>No sales recorded yet</strong>Add your first sale to see activity here.</div>`;
+        return `<div class="table-scroll"><table><thead><tr><th>Product</th><th>Customer</th><th>Date</th><th>Amount</th><th>Profit</th></tr></thead><tbody>${list.map((sale) => `<tr><td><div class="table-primary"><span class="item-avatar">${esc((sale.product || "?").slice(0, 2).toUpperCase())}</span><div><strong>${esc(sale.product)}</strong><small>${number.format(sale.quantity)} unit${Number(sale.quantity) === 1 ? "" : "s"}</small></div></div></td><td>${esc(sale.customer || "Walk-in customer")}</td><td>${formatDate(sale.date)}</td><td><strong>${money(revenue(sale))}</strong></td><td class="${revenue(sale) - costOfGoods(sale) >= 0 ? "positive" : "negative"}">${money(revenue(sale) - costOfGoods(sale))}</td></tr>`).join("")}</tbody></table></div>`;
+      }
+      function renderDashboard() {
+        const sales = monthToDate(state.sales), expenses = monthToDate(state.expenses);
+        const soldToday = state.sales.filter((sale) => sale.date === today());
+        const lowStock = state.items.filter((item) => Number(item.quantity) <= Number(item.reorderLevel));
+        const rangeLabel = chartRange === "12" ? "Last 12 months" : `Last ${chartRange} days`;
+        const chartPanel = `<section class="panel"><div class="panel-heading"><div><h2 class="panel-title">Revenue &amp; profit</h2><p class="panel-caption">${rangeLabel} · compare sales with take-home profit</p></div><div style="display:grid;justify-items:end;gap:9px"><select class="select-control" id="chart-range" aria-label="Chart time range"><option value="7" ${chartRange === "7" ? "selected" : ""}>7 days</option><option value="30" ${chartRange === "30" ? "selected" : ""}>30 days</option><option value="12" ${chartRange === "12" ? "selected" : ""}>12 months</option></select><div class="legend"><span><i></i>Revenue</span><span><i class="profit-dot"></i>Profit</span></div></div></div><div class="chart-wrap" data-chart-range="${chartRange}">${renderChart(chartRange)}</div></section>`;
+        const breakdown = `<section class="panel"><div class="panel-heading"><div><h2 class="panel-title">Expenses by category</h2><p class="panel-caption">Where your money is going</p></div><button class="view-all" data-page="expenses">View all ${icon("arrow", 12)}</button></div><div class="expense-list">${renderExpensesBreakdown()}</div></section>`;
+        const stockNote = lowStock.length ? `<span class="negative">${lowStock.length} need${lowStock.length === 1 ? "s" : ""} restocking</span>` : state.items.length ? `<span class="positive">All products well stocked</span>` : "Add a product to start tracking stock";
+        return `${pageHeader("Your business at a glance", "Good business starts here.", `Here’s how your shop is doing today, ${new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date())}.`, addButton("Record a sale", "sale"))}
+          <div class="stats-grid">${statCard("Revenue this month", money(sumRevenue(sales)), `${number.format(sales.reduce((n, sale) => n + Number(sale.quantity), 0))} items sold · month to date`, "sales")}${statCard("Gross profit", money(sumRevenue(sales) - sumCOGS(sales)), "Sales less the cost of goods sold", "up")}${statCard("Expenses this month", money(expenseTotal(expenses)), `${expenses.length} expense${expenses.length === 1 ? "" : "s"} recorded this month`, "expenses")}${statCard("Net profit", money(profitOn(sales, expenses)), "Gross profit after business expenses", "reports", profitOn(sales, expenses) >= 0 ? "positive" : "negative")}</div>
+          <div class="dashboard-grid">${chartPanel}${breakdown}</div>
+          <section class="table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Recent sales</h2><p class="panel-caption">${soldToday.length ? `${soldToday.length} sale${soldToday.length === 1 ? "" : "s"} recorded today` : "Your latest customer transactions"}</p></div><button class="view-all" data-page="sales">All sales ${icon("arrow", 12)}</button></div>${recentSalesTable(sorted(state.sales).slice(0, 5))}</section>
+          <div style="margin-top:12px;color:#89938c;font-size:10px">${stockNote} · <button class="view-all" data-page="inventory">Check inventory ${icon("arrow", 11)}</button></div>`;
+      }
+      const actionButtons = (type, id) => `<div class="row-actions"><button class="row-action" data-edit="${type}" data-id="${esc(id)}" aria-label="Edit record">${icon("edit", 14)}</button><button class="row-action" data-delete="${type}" data-id="${esc(id)}" aria-label="Delete record">${icon("delete", 14)}</button></div>`;
+      const emptyTable = (message, columns = 8) => `<tr><td colspan="${columns}"><div class="empty-state">${esc(message)}</div></td></tr>`;
+      const tableSection = (title, description, action, headings, rows) => `<section class="table-panel"><div class="table-toolbar"><div><h2 class="panel-title">${title}</h2><p class="panel-caption">${description}</p></div>${action}</div><div class="table-scroll"><table><thead><tr>${headings.map((head) => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows || emptyTable(searchTerm ? "No records match your search." : "Nothing here yet — add your first record to get started.", headings.length)}</tbody></table></div></section>`;
+      function renderSales() {
+        const list = filtered(state.sales, ["product", "customer", "date"]);
+        const salesMonth = monthToDate(state.sales);
+        const rows = list.map((sale) => `<tr><td><strong>${formatDate(sale.date)}</strong></td><td><div class="table-primary"><span class="item-avatar">${esc((sale.product || "?").slice(0, 2).toUpperCase())}</span><div><strong>${esc(sale.product)}</strong><small>${number.format(sale.quantity)} unit${Number(sale.quantity) === 1 ? "" : "s"}</small></div></div></td><td>${esc(sale.customer || "Walk-in customer")}</td><td>${money(sale.unitPrice)}</td><td><strong>${money(revenue(sale))}</strong></td><td class="${revenue(sale) - costOfGoods(sale) >= 0 ? "positive" : "negative"}">${money(revenue(sale) - costOfGoods(sale))}</td><td>${actionButtons("sale", sale.id)}</td></tr>`).join("");
+        return `${pageHeader("Keep every sale in view", "Sales", "Track customer orders and see how each sale contributes to your profit.", addButton("Record a sale", "sale"))}<div class="stats-grid">${statCard("Month-to-date revenue", money(sumRevenue(salesMonth)), `${salesMonth.length} transactions`, "sales")}${statCard("Items sold this month", number.format(salesMonth.reduce((total, sale) => total + Number(sale.quantity), 0)), "Across all products", "inventory")}${statCard("Average sale", money(salesMonth.length ? sumRevenue(salesMonth) / salesMonth.length : 0), "Per recorded transaction", "up")}${statCard("Month-to-date gross profit", money(sumRevenue(salesMonth) - sumCOGS(salesMonth)), "Revenue less product cost", "reports")}</div>${tableSection("All sales", `${list.length} transaction${list.length === 1 ? "" : "s"} · ${money(sumRevenue(list))} revenue`, addButton("Add sale", "sale"), ["Date", "Product", "Customer", "Unit price", "Revenue", "Gross profit", ""], rows)}`;
+      }
+      function renderPurchases() {
+        const list = filtered(state.purchases, ["item", "supplier", "date"]);
+        const monthList = monthToDate(state.purchases);
+        const rows = list.map((record) => `<tr><td><strong>${formatDate(record.date)}</strong></td><td><div class="table-primary"><span class="item-avatar">${esc((record.item || "?").slice(0, 2).toUpperCase())}</span><div><strong>${esc(record.item)}</strong><small>${number.format(record.quantity)} units</small></div></div></td><td>${esc(record.supplier || "—")}</td><td>${money(record.unitCost)}</td><td><strong>${money(Number(record.quantity) * Number(record.unitCost))}</strong></td><td>${actionButtons("purchase", record.id)}</td></tr>`).join("");
+        return `${pageHeader("Keep stock moving", "Purchases", "Record supplier orders and automatically keep your on-hand stock up to date.", addButton("Record a purchase", "purchase"))}<div class="stats-grid">${statCard("Purchases this month", money(monthList.reduce((total, record) => total + Number(record.quantity) * Number(record.unitCost), 0)), `${monthList.length} supplier order${monthList.length === 1 ? "" : "s"}`, "purchases")}${statCard("Units purchased", number.format(monthList.reduce((total, record) => total + Number(record.quantity), 0)), "Added to inventory this month", "inventory")}${statCard("Total orders", number.format(state.purchases.length), "All-time purchase records", "sales")}${statCard("Suppliers", number.format(new Set(state.purchases.map((record) => record.supplier).filter(Boolean)).size), "Across recorded orders", "overview")}</div>${tableSection("Purchase history", `${list.length} purchase${list.length === 1 ? "" : "s"} recorded`, addButton("Add purchase", "purchase"), ["Date", "Product", "Supplier", "Unit cost", "Total cost", ""], rows)}`;
+      }
+      function renderExpenses() {
+        const list = filtered(state.expenses, ["description", "category", "date"]);
+        const thisMonth = monthToDate(state.expenses);
+        const rows = list.map((record) => `<tr><td><strong>${formatDate(record.date)}</strong></td><td><strong>${esc(record.description)}</strong></td><td><span class="badge">${esc(record.category)}</span></td><td><strong>${money(record.amount)}</strong></td><td>${actionButtons("expense", record.id)}</td></tr>`).join("");
+        return `${pageHeader("Know where it goes", "Expenses", "Log running costs to understand the true profit your shop brings in.", addButton("Add an expense", "expense"))}<div class="stats-grid">${statCard("Expenses this month", money(expenseTotal(thisMonth)), `${thisMonth.length} expense${thisMonth.length === 1 ? "" : "s"} recorded`, "expenses")}${statCard("Average expense", money(thisMonth.length ? expenseTotal(thisMonth) / thisMonth.length : 0), "Per transaction this month", "reports")}${statCard("Categories", number.format(new Set(state.expenses.map((record) => record.category)).size), "Expense types in use", "overview")}${statCard("Total expenses", money(expenseTotal(state.expenses)), "All-time recorded expenses", "sales")}</div>${tableSection("Expense history", `${list.length} expense${list.length === 1 ? "" : "s"} · ${money(expenseTotal(list))} total`, addButton("Add expense", "expense"), ["Date", "Description", "Category", "Amount", ""], rows)}`;
+      }
+      function renderInventory() {
+        const list = filtered(state.items, ["name", "category"]);
+        const low = state.items.filter((item) => Number(item.quantity) <= Number(item.reorderLevel)).length;
+        const rows = list.map((item) => {
+          const status = Number(item.quantity) <= Number(item.reorderLevel) ? (Number(item.quantity) === 0 ? `<span class="badge badge-danger">Out of stock</span>` : `<span class="badge badge-warning">Low stock</span>`) : `<span class="badge">In stock</span>`;
+          return `<tr><td><div class="table-primary"><span class="item-avatar">${esc(item.name.slice(0, 2).toUpperCase())}</span><div><strong>${esc(item.name)}</strong><small>${esc(item.category || "Uncategorized")}</small></div></div></td><td>${number.format(item.quantity)}</td><td>${number.format(item.reorderLevel)}</td><td>${money(item.unitCost)}</td><td>${money(item.unitPrice)}</td><td>${status}</td><td>${actionButtons("item", item.id)}</td></tr>`;
+        }).join("");
+        const inventoryValue = state.items.reduce((total, item) => total + Number(item.quantity) * Number(item.unitCost), 0);
+        return `${pageHeader("Your shop’s product list", "Products", "Add and manage your product names in one place. They’ll be ready to select when you record sales or purchases.", addButton("Add a product", "item"))}<div class="stats-grid">${statCard("Products tracked", number.format(state.items.length), "Names in your product list", "inventory")}${statCard("Stock on hand", number.format(state.items.reduce((total, item) => total + Number(item.quantity), 0)), "Total units across products", "purchases")}${statCard("Inventory cost value", money(inventoryValue), "Units on hand × cost per unit", "up")}${statCard("Need restocking", number.format(low), low ? "At or below your reorder level" : "All products are above reorder level", "expenses", low ? "negative" : "positive")}</div>${tableSection("Your products", `${list.length} product${list.length === 1 ? "" : "s"} in your shop list`, addButton("Add product", "item"), ["Product", "In stock", "Reorder at", "Unit cost", "Sell price", "Status", ""], rows)}`;
+      }
+      function periodBucket(date, range) {
+        if (range === "day") return date;
+        if (range === "week") {
+          const [year, month, day] = date.split("-").map(Number);
+          const monday = new Date(year, month - 1, day);
+          monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+          return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}`;
+        }
+        return date.slice(0, 7);
+      }
+      function bucketLabel(key, range) {
+        const [year, month, day] = key.split("-").map(Number);
+        if (range === "month") return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
+        if (range === "week") return `Week of ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(year, month - 1, day))}`;
+        return formatDate(key);
+      }
+      function renderReports() {
+        const sales = new Map(), expenses = new Map();
+        state.sales.forEach((sale) => {
+          const key = periodBucket(sale.date, reportRange);
+          const current = sales.get(key) || { revenue: 0, cogs: 0, transactions: 0 };
+          current.revenue += revenue(sale); current.cogs += costOfGoods(sale); current.transactions += 1;
+          sales.set(key, current);
+        });
+        state.expenses.forEach((expense) => {
+          const key = periodBucket(expense.date, reportRange);
+          expenses.set(key, (expenses.get(key) || 0) + Number(expense.amount || 0));
+        });
+        const keys = [...new Set([...sales.keys(), ...expenses.keys()])].sort((a, b) => b.localeCompare(a));
+        const salesTotal = [...sales.values()].reduce((total, row) => total + row.revenue, 0);
+        const expensesTotal = [...expenses.values()].reduce((total, amount) => total + amount, 0);
+        const rows = keys.map((key) => {
+          const sale = sales.get(key) || { revenue: 0, cogs: 0, transactions: 0 };
+          const expense = expenses.get(key) || 0;
+          const net = sale.revenue - sale.cogs - expense;
+          return `<tr><td><strong>${esc(bucketLabel(key, reportRange))}</strong></td><td>${number.format(sale.transactions)}</td><td><strong>${money(sale.revenue)}</strong></td><td>${money(sale.cogs)}</td><td>${money(expense)}</td><td class="${net >= 0 ? "positive" : "negative"}">${money(net)}</td></tr>`;
+        }).join("");
+        const select = `<select class="select-control" id="report-range" aria-label="Report period"><option value="day" ${reportRange === "day" ? "selected" : ""}>Daily</option><option value="week" ${reportRange === "week" ? "selected" : ""}>Weekly</option><option value="month" ${reportRange === "month" ? "selected" : ""}>Monthly</option></select>`;
+        const reportChartRange = reportRange === "month" ? "12" : reportRange === "week" ? "30" : "7";
+        return `${pageHeader("The bigger picture", "Reports", "See sales, costs and net profit together. Choose a period to review your results.", select)}<div class="stats-grid">${statCard("Total revenue", money(salesTotal), `${sales.size} periods with sales`, "sales")}${statCard("Cost of goods sold", money([...sales.values()].reduce((sum, row) => sum + row.cogs, 0)), "Product costs on recorded sales", "purchases")}${statCard("Business expenses", money(expensesTotal), `${expenses.size} periods with expenses`, "expenses")}${statCard("Net profit", money(salesTotal - [...sales.values()].reduce((sum, row) => sum + row.cogs, 0) - expensesTotal), "Revenue less product costs and expenses", "reports")}</div><div class="content-grid"><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">Revenue &amp; profit trend</h2><p class="panel-caption">Sales revenue and net profit over time</p></div></div><div class="chart-wrap" data-chart-range="${reportChartRange}">${renderChart(reportChartRange)}</div></section><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">How to read your report</h2><p class="panel-caption">A simple view of your shop’s performance</p></div></div><div class="report-summary"><div><span>Revenue</span><strong>${money(salesTotal)}</strong></div><div><span>Expenses</span><strong>${money(expensesTotal)}</strong></div></div><p class="panel-caption" style="line-height:1.75;margin-top:18px">Net profit is calculated as <strong>sales revenue − cost of goods sold − business expenses</strong>. Purchases are tracked separately and do not count as an expense until the purchased goods are sold.</p></section></div><div style="height:15px"></div>${tableSection("Profit &amp; loss by period", `${reportRange === "day" ? "Daily" : reportRange === "week" ? "Weekly" : "Monthly"} breakdown · newest first`, "", ["Period", "Sales", "Revenue", "Cost of goods", "Expenses", "Net profit"], rows || emptyTable("Record sales and expenses to start building your report."))}`;
+      }
+      function render() {
+        renderNavigation();
+        const content = document.getElementById("content");
+        const pages = { dashboard: renderDashboard, sales: renderSales, purchases: renderPurchases, expenses: renderExpenses, inventory: renderInventory, reports: renderReports };
+        content.innerHTML = pages[page]();
+        fitCharts();
+        document.getElementById("search").value = searchTerm;
+        document.getElementById("currency-select").value = currencyCode;
+      }
+      function fitCharts() {
+        document.getElementById("content").querySelectorAll(".chart-wrap").forEach((chart) => {
+          if (chart.clientWidth > 0) chart.innerHTML = renderChart(chart.dataset.chartRange, chart.clientWidth);
+        });
+      }
+      const fields = (rows) => rows.map((row) => row.help ? `<p class="form-help full">${esc(row.help)}</p>` : `<div class="field ${row.full ? "full" : ""}"><label for="${row.id}">${row.label}</label>${row.options ? `<select id="${row.id}" name="${row.name || row.id}" ${row.required === false ? "" : "required"}>${row.options}</select>` : `<input id="${row.id}" name="${row.name || row.id}" type="${row.type || "text"}" ${row.value !== undefined ? `value="${esc(row.value)}"` : ""} ${row.placeholder ? `placeholder="${esc(row.placeholder)}"` : ""} ${row.min !== undefined ? `min="${row.min}"` : ""} ${row.step ? `step="${row.step}"` : ""} ${row.required === false ? "" : "required"}>`}</div>`).join("");
+      function openModal(kind, id = "") {
+        const editing = Boolean(id);
+        const record = editing ? ({ sale: state.sales, purchase: state.purchases, expense: state.expenses, item: state.items }[kind] || []).find((entry) => entry.id === id) : null;
+        if (editing && !record) { notify("This record could not be found."); return; }
+        const titles = { sale: editing ? "Edit sale" : "Record a sale", purchase: editing ? "Edit purchase" : "Record a purchase", expense: editing ? "Edit expense" : "Add an expense", item: editing ? "Edit product" : "Add a product" };
+        const descriptions = { sale: "Save the details for this customer transaction.", purchase: "Add new stock from your supplier to inventory.", expense: "Record a running cost for your business.", item: "Keep your stock, cost and selling price up to date." };
+        let rows;
+        if (kind === "sale") {
+          if (!state.items.length) { notify("Add a product to your inventory before recording a sale."); return; }
+          rows = [
+            { id: "sale-date", name: "date", label: "Sale date", type: "date", value: record?.date || today() },
+            { id: "sale-customer", name: "customer", label: "Customer", value: record?.customer || "", placeholder: "e.g. Alex Morgan", required: false },
+            { id: "sale-product", name: "itemId", label: "Product", options: `<option value="">Choose a product</option>${optionItems(record?.itemId || "")}` },
+            { id: "sale-quantity", name: "quantity", label: "Quantity", type: "number", min: ".01", step: ".01", value: record?.quantity || 1 },
+            { id: "sale-price", name: "unitPrice", label: "Selling price per unit", type: "number", min: "0", step: ".01", value: record?.unitPrice ?? "", placeholder: "0.00" },
+            { id: "sale-cost", name: "unitCost", label: "Cost per unit", type: "number", min: "0", step: ".01", value: record?.unitCost ?? "", placeholder: "0.00" },
+            { help: "Profit is calculated automatically from the selling price and unit cost." }
+          ];
+        } else if (kind === "purchase") {
+          if (!state.items.length) { notify("Add a product to your inventory before recording a purchase."); return; }
+          rows = [
+            { id: "purchase-date", name: "date", label: "Purchase date", type: "date", value: record?.date || today() },
+            { id: "purchase-supplier", name: "supplier", label: "Supplier", value: record?.supplier || "", placeholder: "Supplier name" },
+            { id: "purchase-product", name: "itemId", label: "Product", options: `<option value="">Choose a product</option>${optionItems(record?.itemId || "")}` },
+            { id: "purchase-quantity", name: "quantity", label: "Quantity received", type: "number", min: ".01", step: ".01", value: record?.quantity || 1 },
+            { id: "purchase-cost", name: "unitCost", label: "Cost per unit", type: "number", min: "0", step: ".01", value: record?.unitCost ?? "", placeholder: "0.00" },
+            { help: "Stock on hand updates automatically when you save." }
+          ];
+        } else if (kind === "expense") {
+          const categories = ["Rent & utilities", "Shipping", "Marketing", "Supplies", "Software", "Travel", "Other"];
+          rows = [
+            { id: "expense-date", name: "date", label: "Expense date", type: "date", value: record?.date || today() },
+            { id: "expense-amount", name: "amount", label: "Amount", type: "number", min: ".01", step: ".01", value: record?.amount ?? "", placeholder: "0.00" },
+            { id: "expense-description", name: "description", label: "Description", full: true, value: record?.description || "", placeholder: "e.g. Market stall fee" },
+            { id: "expense-category", name: "category", label: "Category", full: true, options: categories.map((category) => `<option value="${esc(category)}" ${category === (record?.category || "Other") ? "selected" : ""}>${esc(category)}</option>`).join("") }
+          ];
+        } else {
+          rows = [
+            { id: "item-name", name: "name", label: "Product name", value: record?.name || "", placeholder: "e.g. Canvas Tote" },
+            { id: "item-category", name: "category", label: "Category", value: record?.category || "", placeholder: "e.g. Accessories", required: false },
+            { id: "item-quantity", name: "quantity", label: "Stock on hand", type: "number", min: "0", step: ".01", value: record?.quantity ?? 0 },
+            { id: "item-reorder", name: "reorderLevel", label: "Low-stock alert at", type: "number", min: "0", step: ".01", value: record?.reorderLevel ?? 5 },
+            { id: "item-cost", name: "unitCost", label: "Cost per unit", type: "number", min: "0", step: ".01", value: record?.unitCost ?? "", placeholder: "0.00", required: false },
+            { id: "item-price", name: "unitPrice", label: "Selling price", type: "number", min: "0", step: ".01", value: record?.unitPrice ?? "", placeholder: "0.00", required: false },
+            { help: "Only the product name is required. Add its stock and prices whenever you’re ready." }
+          ];
+        }
+        document.getElementById("overlay").innerHTML = `<div class="modal-backdrop" data-backdrop><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header"><div><h2 id="modal-title">${titles[kind]}</h2><p>${descriptions[kind]}</p></div><button class="modal-close" type="button" data-close aria-label="Close dialog">×</button></div><form id="record-form" data-kind="${kind}" data-id="${editing ? esc(id) : ""}"><div class="form-grid">${fields(rows)}</div><div class="modal-actions"><button class="button button-secondary" type="button" data-close>Cancel</button><button class="button button-primary" type="submit">${editing ? "Save changes" : "Save record"}</button></div></form></section></div>`;
+        document.getElementById("overlay").querySelector("input,select")?.focus();
+      }
+      function formValues(form) {
+        return Object.fromEntries(new FormData(form).entries());
+      }
+      function saveRecord(form) {
+        const kind = form.dataset.kind, id = form.dataset.id;
+        const values = formValues(form);
+        const existingList = ({ sale: state.sales, purchase: state.purchases, expense: state.expenses, item: state.items })[kind];
+        const old = id ? existingList.find((entry) => entry.id === id) : null;
+        if (id && !old) { notify("This record could not be found."); return; }
+        const item = values.itemId ? itemById(values.itemId) : null;
+        if ((kind === "sale" || kind === "purchase") && !item) { notify("Choose a product that exists in your inventory."); return; }
+        const numeric = (key) => Number(values[key]);
+        let record;
+        if (kind === "sale") {
+          record = { id: id || uid(), date: values.date, itemId: item.id, product: item.name, customer: values.customer.trim() || "Walk-in customer", quantity: numeric("quantity"), unitPrice: numeric("unitPrice"), unitCost: numeric("unitCost") };
+          const available = Number(item.quantity) + (old && old.itemId === item.id ? Number(old.quantity) : 0);
+          if (record.quantity > available) { notify(`Only ${number.format(available)} ${item.name} in stock. Update inventory or enter a smaller quantity.`); return; }
+        } else if (kind === "purchase") {
+          record = { id: id || uid(), date: values.date, itemId: item.id, item: item.name, supplier: values.supplier.trim(), quantity: numeric("quantity"), unitCost: numeric("unitCost") };
+          if (old) {
+            const oldItem = itemById(old.itemId);
+            const remainingOldStock = oldItem ? Number(oldItem.quantity) - Number(old.quantity) : 0;
+            if (oldItem && oldItem.id === item.id && remainingOldStock + record.quantity < 0) { notify("This stock has already been sold or adjusted. The purchase cannot be reduced below the quantity still on hand."); return; }
+            if (oldItem && oldItem.id !== item.id && remainingOldStock < 0) { notify("This stock has already been sold or adjusted. The purchase cannot be moved to another product."); return; }
+          }
+        } else if (kind === "expense") {
+          record = { id: id || uid(), date: values.date, description: values.description.trim(), category: values.category, amount: numeric("amount") };
+        } else {
+          record = { id: id || uid(), name: values.name.trim(), category: values.category.trim() || "Uncategorized", quantity: numeric("quantity"), reorderLevel: numeric("reorderLevel"), unitCost: numeric("unitCost"), unitPrice: numeric("unitPrice") };
+          if (state.items.some((entry) => entry.id !== id && entry.name.toLowerCase() === record.name.toLowerCase())) { notify("A product with that name already exists."); return; }
+        }
+        const previousState = JSON.stringify(state);
+        if (kind === "sale") {
+          const oldItem = old ? itemById(old.itemId) : null;
+          if (oldItem) oldItem.quantity = Number(oldItem.quantity) + Number(old.quantity);
+          item.quantity = Number(item.quantity) - record.quantity;
+        }
+        if (kind === "purchase") {
+          if (old) {
+            const oldItem = itemById(old.itemId);
+            if (oldItem) oldItem.quantity = Number(oldItem.quantity) - Number(old.quantity);
+          }
+          item.quantity = Number(item.quantity) + record.quantity;
+        }
+        if (old) Object.assign(old, record);
+        else existingList.push(record);
+        if (!save()) { state = JSON.parse(previousState); return; }
+        document.getElementById("overlay").innerHTML = "";
+        render();
+        notify(old ? "Changes saved." : "Record added.");
+      }
+      function deleteRecord(kind, id) {
+        const list = ({ sale: state.sales, purchase: state.purchases, expense: state.expenses, item: state.items })[kind];
+        const record = list.find((entry) => entry.id === id);
+        if (!record) { notify("This record could not be found."); return; }
+        const label = kind === "sale" ? `${record.product} sale` : kind === "purchase" ? `${record.item} purchase` : kind === "expense" ? record.description : record.name;
+        if (!window.confirm(`Delete “${label}”? This cannot be undone.`)) return;
+        const previousState = JSON.stringify(state);
+        if (kind === "sale") { const item = itemById(record.itemId); if (item) item.quantity = Number(item.quantity) + Number(record.quantity); }
+        if (kind === "purchase") {
+          const item = itemById(record.itemId);
+          if (item && Number(item.quantity) - Number(record.quantity) < 0) { notify("This stock has already been sold or adjusted. The purchase cannot be deleted without creating negative stock."); return; }
+          if (item) item.quantity = Number(item.quantity) - Number(record.quantity);
+        }
+        if (kind === "item" && (state.sales.some((sale) => sale.itemId === id) || state.purchases.some((purchase) => purchase.itemId === id))) { notify("This product has sales or purchase history. Keep it in your inventory instead of deleting it."); return; }
+        const index = list.findIndex((entry) => entry.id === id);
+        const [removed] = list.splice(index, 1);
+        if (!save()) { state = JSON.parse(previousState); return; }
+        render();
+        notify("Record deleted.");
+      }
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("button,[data-backdrop]");
+        if (!target) return;
+        if (target.dataset.page) { page = target.dataset.page; searchTerm = ""; render(); return; }
+        if (target.dataset.add) { openModal(target.dataset.add); return; }
+        if (target.dataset.edit) { openModal(target.dataset.edit, target.dataset.id); return; }
+        if (target.dataset.delete) { deleteRecord(target.dataset.delete, target.dataset.id); return; }
+        if (target.hasAttribute("data-close") || (target.hasAttribute("data-backdrop") && event.target === target)) { document.getElementById("overlay").innerHTML = ""; }
+        if (target.id === "clear-data") {
+          if (window.confirm("Reset all values to zero? This removes all products, sales, purchases and expenses saved in this browser. Your currency preference will remain.")) {
+            const previousState = state;
+            state = makeEmptyState();
+            if (save()) { page = "dashboard"; searchTerm = ""; render(); notify("All shop data cleared."); }
+            else state = previousState;
+          }
+        }
+      });
+      document.addEventListener("submit", (event) => {
+        if (event.target.id !== "record-form") return;
+        event.preventDefault();
+        if (!event.target.reportValidity()) return;
+        saveRecord(event.target);
+      });
+      document.addEventListener("change", (event) => {
+        if (event.target.id === "currency-select") {
+          const nextCurrency = event.target.value;
+          if (!supportedCurrencies.has(nextCurrency)) return;
+          const previousCurrency = currencyCode;
+          currencyCode = nextCurrency;
+          currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+          state.settings.currency = currencyCode;
+          if (save()) {
+            render();
+            notify(`Currency set to ${currencyCode}. Existing amounts were not converted.`);
+          } else {
+            currencyCode = previousCurrency;
+            currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+            state.settings.currency = previousCurrency;
+            render();
+          }
+          return;
+        }
+        if (event.target.id === "chart-range") { chartRange = event.target.value; render(); }
+        if (event.target.id === "report-range") { reportRange = event.target.value; render(); }
+        if (event.target.id === "sale-product" || event.target.id === "purchase-product") {
+          const item = itemById(event.target.value);
+          const isSale = event.target.id === "sale-product";
+          const price = document.getElementById(isSale ? "sale-price" : "purchase-cost");
+          const cost = isSale ? document.getElementById("sale-cost") : null;
+          if (item && price && !price.value) {
+            const suggested = isSale ? item.unitPrice : item.unitCost;
+            if (Number(suggested) > 0) price.value = suggested;
+          }
+          if (item && cost && !cost.value) cost.value = item.unitCost;
+        }
+      });
+      document.getElementById("search").addEventListener("input", (event) => {
+        searchTerm = event.target.value.trim().toLowerCase();
+        render();
+        const input = document.getElementById("search");
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") document.getElementById("overlay").innerHTML = "";
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.getElementById("search").focus(); }
+      });
+      window.addEventListener("resize", fitCharts);
+      render();
+      if (storageProblem) notify("Saved data could not be read. Showing an empty workspace; changes may not persist in this browser.");
+    })();
+  </script>
+</body>
+</html>
