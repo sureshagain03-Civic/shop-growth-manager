@@ -28,6 +28,7 @@
       -moz-osx-font-smoothing: grayscale;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); font-size: 14px; }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
@@ -136,6 +137,10 @@
     .empty-state { padding: 40px 18px; text-align: center; color: var(--muted); font-size: 12px; }
     .empty-state strong { display: block; margin-bottom: 5px; color: #4c5c52; }
     .content-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .product-highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin: 15px 0; }
+    .product-highlight { min-height: 135px; }
+    .product-highlight-name { display: block; margin-top: 17px; color: var(--ink); font-size: 19px; font-weight: 720; letter-spacing: -.45px; }
+    .product-highlight-value { display: block; margin-top: 7px; color: var(--green); font-size: 13px; font-weight: 700; }
     .report-summary { display: flex; gap: 25px; margin-top: 17px; }
     .report-summary span { display: block; color: var(--muted); font-size: 10px; }
     .report-summary strong { display: block; margin-top: 5px; font-size: 18px; letter-spacing: -.4px; }
@@ -155,6 +160,8 @@
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 21px; padding-top: 16px; border-top: 1px solid var(--line); }
     .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; max-width: min(400px, calc(100vw - 32px)); padding: 12px 15px; color: white; background: #243d30; border-radius: 9px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 12px; animation: arrive .2s ease-out; }
     @keyframes arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .backup-note { margin: 16px 0; padding: 12px; border-radius: 8px; color: #526057; background: #f3f6f2; font-size: 11px; line-height: 1.6; }
+    .backup-actions { display: flex; flex-wrap: wrap; gap: 9px; }
     .mobile-brand { display: none; }
     @media (max-width: 1050px) {
       .sidebar { width: 205px; }
@@ -179,6 +186,7 @@
       .search { width: min(38vw, 185px); height: 34px; }
       .search-wrap svg { top: 9px; }
       .top-actions .icon-button { display: none; }
+      .top-actions #backup-data { display: grid; }
       .currency-select { width: 100px; min-width: 100px; }
       .content { padding: 25px 16px 35px; }
       .page-heading { align-items: flex-start; margin-bottom: 20px; }
@@ -189,6 +197,7 @@
       .stat-card { min-height: 111px; padding: 13px; }
       .stat-value { font-size: 21px; margin-top: 11px; }
       .dashboard-grid, .content-grid { grid-template-columns: 1fr; gap: 11px; }
+      .product-highlights { grid-template-columns: 1fr; gap: 11px; }
       .panel { padding: 16px; }
       .chart-wrap { height: 195px; }
       .table-toolbar { padding: 12px 14px; }
@@ -196,7 +205,7 @@
     }
     @media (max-width: 390px) {
       .nav-link { font-size: 8px; }
-      .search { width: min(27vw, 112px); }
+      .search { width: min(24vw, 100px); }
       .currency-select { width: 72px; min-width: 72px; padding-left: 5px; padding-right: 4px; }
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stat-icon { width: 25px; height: 25px; }
@@ -206,7 +215,7 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.2 12l3.6 3.2L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 7H20v5.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -215,8 +224,8 @@
       <p class="nav-label">Workspace</p>
       <nav class="nav-list" id="navigation"></nav>
       <div class="sidebar-bottom">
-        <div class="privacy-note"><strong>Your business, your data.</strong>Records stay in this browser on this device. Nothing is sent to a server.</div>
-        <div class="profile"><div class="avatar">SG</div><div><strong>My shop</strong><small>Business workspace</small></div></div>
+        <div class="privacy-note"><strong>Your business, your data.</strong>Records save in this phone’s browser. Download a backup to protect them.</div>
+        <div class="profile"><div class="avatar">SG</div><div><strong>Phone-only storage</strong><small>Saved in this browser</small></div></div>
       </div>
     </aside>
     <main class="main">
@@ -237,6 +246,7 @@
             <option value="AUD">AUD — Australian Dollar</option>
             <option value="CHF">CHF — Swiss Franc</option>
           </select>
+          <button class="icon-button" id="backup-data" aria-label="Back up or restore data" title="Back up or restore data"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button>
           <button class="icon-button" id="clear-data" aria-label="Reset all values to zero" title="Reset all values to zero"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
         </div>
       </header>
@@ -253,6 +263,7 @@
       let currencyCode = "USD";
       let currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
       const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+      const percentage = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
       const today = () => {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -291,32 +302,52 @@
         ["reports", "Reports", "reports"]
       ];
       const makeEmptyState = () => ({ settings: { currency: currencyCode }, items: [], sales: [], purchases: [], expenses: [] });
-      let state;
       let page = "dashboard";
       let chartRange = "30";
       let reportRange = "month";
       let searchTerm = "";
       let toastTimer;
       let storageProblem = false;
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        state = saved ? JSON.parse(saved) : makeEmptyState();
-        if (!state || !Array.isArray(state.items) || !Array.isArray(state.sales) || !Array.isArray(state.purchases) || !Array.isArray(state.expenses)) state = makeEmptyState();
-      } catch {
-        state = makeEmptyState();
-        storageProblem = true;
-      }
-      if (!state.settings || typeof state.settings !== "object" || Array.isArray(state.settings)) state.settings = {};
-      currencyCode = supportedCurrencies.has(state.settings.currency) ? state.settings.currency : "USD";
+      const hasStateShape = (value) => value && typeof value === "object" && !Array.isArray(value)
+        && Array.isArray(value.items) && Array.isArray(value.sales)
+        && Array.isArray(value.purchases) && Array.isArray(value.expenses);
+      const normalizeState = (value) => {
+        if (!hasStateShape(value)) return makeEmptyState();
+        const settings = value.settings && typeof value.settings === "object" && !Array.isArray(value.settings) ? value.settings : {};
+        const selectedCurrency = supportedCurrencies.has(settings.currency) ? settings.currency : "USD";
+        return { ...value, settings: { ...settings, currency: selectedCurrency } };
+      };
+      const applyCurrency = (code) => {
+        currencyCode = supportedCurrencies.has(code) ? code : "USD";
+        currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+      };
+      const readLocalState = () => {
+        try {
+          const saved = window.localStorage.getItem(STORAGE_KEY);
+          if (!saved) return makeEmptyState();
+          const parsed = JSON.parse(saved);
+          if (!hasStateShape(parsed)) {
+            storageProblem = true;
+            console.error("Saved shop data has an unexpected format.");
+            return makeEmptyState();
+          }
+          return normalizeState(parsed);
+        } catch (error) {
+          storageProblem = true;
+          console.error("Could not read shop data from this browser.", error);
+          return makeEmptyState();
+        }
+      };
+      let state = readLocalState();
+      applyCurrency(state.settings.currency);
       state.settings.currency = currencyCode;
-      currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
-
       const save = () => {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           return true;
-        } catch {
-          notify("Could not save your changes in this browser. Check available storage and try again.");
+        } catch (error) {
+          console.error("Could not save shop data in this browser.", error);
+          notify("Could not save your changes on this phone. Free up browser storage or download a backup, then try again.");
           return false;
         }
       };
@@ -326,6 +357,67 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { region.innerHTML = ""; }, 3800);
       };
+      const validRecord = (record, stringFields, numberFields) => record && typeof record === "object" && !Array.isArray(record)
+        && stringFields.every((field) => typeof record[field] === "string")
+        && numberFields.every((field) => Number.isFinite(Number(record[field])));
+      function readBackup(contents) {
+        const backup = JSON.parse(contents);
+        if (!backup || backup.format !== "shopgrowth-manager-backup" || backup.version !== 1 || !hasStateShape(backup.state)) {
+          throw new Error("That file is not a supported ShopGrowth backup.");
+        }
+        const valid = backup.state.items.every((record) => validRecord(record, ["id", "name"], ["quantity", "reorderLevel", "unitCost", "unitPrice"]))
+          && backup.state.sales.every((record) => validRecord(record, ["id", "date", "product"], ["quantity", "unitPrice", "unitCost"]))
+          && backup.state.purchases.every((record) => validRecord(record, ["id", "date", "item"], ["quantity", "unitCost"]))
+          && backup.state.expenses.every((record) => validRecord(record, ["id", "date", "description", "category"], ["amount"]));
+        if (!valid) throw new Error("The backup contains incomplete or invalid shop records.");
+        return normalizeState(backup.state);
+      }
+      function openBackupModal() {
+        document.getElementById("overlay").innerHTML = `<div class="modal-backdrop" data-backdrop><section class="modal" role="dialog" aria-modal="true" aria-labelledby="backup-title"><div class="modal-header"><div><h2 id="backup-title">Back up your shop data</h2><p>Your records are saved automatically in this phone’s browser.</p></div><button class="modal-close" type="button" data-close aria-label="Close dialog">×</button></div><div class="backup-note">A backup file helps you recover your records if you change phones, browsers, or clear browser data. Keep it somewhere safe.</div><div class="backup-actions"><button class="button button-primary" type="button" data-export-backup>Download backup</button><button class="button button-secondary" type="button" data-select-backup>Restore from backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div><p class="form-help" style="margin-top:13px">Restoring replaces the records in this browser with the backup’s records. It does not upload data or change another phone.</p><div class="modal-actions"><button class="button button-danger" type="button" data-reset-data>Reset all data</button><button class="button button-secondary" type="button" data-close>Done</button></div></section></div>`;
+      }
+      function downloadBackup() {
+        const backup = { format: "shopgrowth-manager-backup", version: 1, exportedAt: new Date().toISOString(), state };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `shopgrowth-backup-${today()}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+        notify("Your shop backup was downloaded.");
+      }
+      async function restoreBackup(file) {
+        try {
+          const restoredState = readBackup(await file.text());
+          if (!window.confirm("Restore this backup? It will replace all shop records saved in this browser.")) return;
+          const previousState = state;
+          const previousCurrency = currencyCode;
+          state = restoredState;
+          applyCurrency(state.settings.currency);
+          state.settings.currency = currencyCode;
+          if (!save()) {
+            state = previousState;
+            applyCurrency(previousCurrency);
+            return;
+          }
+          page = "dashboard";
+          searchTerm = "";
+          document.getElementById("overlay").innerHTML = "";
+          render();
+          notify("Backup restored on this phone.");
+        } catch (error) {
+          console.error("Could not restore the selected backup.", error);
+          notify(error instanceof SyntaxError ? "That file is not valid JSON. Choose a ShopGrowth backup file." : error.message || "Could not restore this backup.");
+        }
+      }
+      function requestPersistentStorage() {
+        if (typeof navigator === "undefined" || !navigator.storage || typeof navigator.storage.persist !== "function") return;
+        navigator.storage.persist().then((granted) => {
+          if (!granted) console.info("The browser did not grant persistent storage. Download backups regularly to protect shop data.");
+        }).catch((error) => console.warn("Could not request persistent browser storage.", error));
+      }
       const itemById = (id) => state.items.find((item) => item.id === id);
       const revenue = (sale) => Number(sale.quantity) * Number(sale.unitPrice);
       const costOfGoods = (sale) => Number(sale.quantity) * Number(sale.unitCost);
@@ -496,6 +588,23 @@
         const keys = [...new Set([...sales.keys(), ...expenses.keys()])].sort((a, b) => b.localeCompare(a));
         const salesTotal = [...sales.values()].reduce((total, row) => total + row.revenue, 0);
         const expensesTotal = [...expenses.values()].reduce((total, amount) => total + amount, 0);
+        const productTotals = new Map();
+        state.sales.forEach((sale) => {
+          const key = sale.itemId || String(sale.product || "Unknown product").toLowerCase();
+          const product = productTotals.get(key) || { name: sale.product || "Unknown product", revenue: 0, cogs: 0, units: 0 };
+          product.revenue += revenue(sale);
+          product.cogs += costOfGoods(sale);
+          product.units += Number(sale.quantity) || 0;
+          productTotals.set(key, product);
+        });
+        const productsWithSales = [...productTotals.values()].filter((product) => product.revenue > 0);
+        const highestMargin = [...productsWithSales].sort((a, b) => {
+          const marginDifference = (b.revenue - b.cogs) / b.revenue - (a.revenue - a.cogs) / a.revenue;
+          return marginDifference || b.revenue - a.revenue || a.name.localeCompare(b.name);
+        })[0];
+        const bestSeller = [...productsWithSales].sort((a, b) => b.revenue - a.revenue || b.units - a.units || a.name.localeCompare(b.name))[0];
+        const highlightCard = (title, product, value, detail) => `<section class="panel product-highlight"><h2 class="panel-title">${title}</h2>${product ? `<strong class="product-highlight-name">${esc(product.name)}</strong><span class="product-highlight-value">${value}</span><p class="panel-caption">${detail}</p>` : `<p class="panel-caption" style="margin-top:16px">Record a sale to see product performance here.</p>`}</section>`;
+        const productHighlights = `<div class="product-highlights">${highlightCard("Highest gross margin", highestMargin, highestMargin ? percentage.format((highestMargin.revenue - highestMargin.cogs) / highestMargin.revenue) : "", highestMargin ? `${money(highestMargin.revenue - highestMargin.cogs)} gross profit · ${money(highestMargin.revenue)} revenue` : "")}${highlightCard("Best-selling product", bestSeller, bestSeller ? money(bestSeller.revenue) : "", bestSeller ? `${number.format(bestSeller.units)} unit${bestSeller.units === 1 ? "" : "s"} sold · ranked by revenue` : "")}</div>`;
         const rows = keys.map((key) => {
           const sale = sales.get(key) || { revenue: 0, cogs: 0, transactions: 0 };
           const expense = expenses.get(key) || 0;
@@ -504,7 +613,10 @@
         }).join("");
         const select = `<select class="select-control" id="report-range" aria-label="Report period"><option value="day" ${reportRange === "day" ? "selected" : ""}>Daily</option><option value="week" ${reportRange === "week" ? "selected" : ""}>Weekly</option><option value="month" ${reportRange === "month" ? "selected" : ""}>Monthly</option></select>`;
         const reportChartRange = reportRange === "month" ? "12" : reportRange === "week" ? "30" : "7";
-        return `${pageHeader("The bigger picture", "Reports", "See sales, costs and net profit together. Choose a period to review your results.", select)}<div class="stats-grid">${statCard("Total revenue", money(salesTotal), `${sales.size} periods with sales`, "sales")}${statCard("Cost of goods sold", money([...sales.values()].reduce((sum, row) => sum + row.cogs, 0)), "Product costs on recorded sales", "purchases")}${statCard("Business expenses", money(expensesTotal), `${expenses.size} periods with expenses`, "expenses")}${statCard("Net profit", money(salesTotal - [...sales.values()].reduce((sum, row) => sum + row.cogs, 0) - expensesTotal), "Revenue less product costs and expenses", "reports")}</div><div class="content-grid"><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">Revenue &amp; profit trend</h2><p class="panel-caption">Sales revenue and net profit over time</p></div></div><div class="chart-wrap" data-chart-range="${reportChartRange}">${renderChart(reportChartRange)}</div></section><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">How to read your report</h2><p class="panel-caption">A simple view of your shop’s performance</p></div></div><div class="report-summary"><div><span>Revenue</span><strong>${money(salesTotal)}</strong></div><div><span>Expenses</span><strong>${money(expensesTotal)}</strong></div></div><p class="panel-caption" style="line-height:1.75;margin-top:18px">Net profit is calculated as <strong>sales revenue − cost of goods sold − business expenses</strong>. Purchases are tracked separately and do not count as an expense until the purchased goods are sold.</p></section></div><div style="height:15px"></div>${tableSection("Profit &amp; loss by period", `${reportRange === "day" ? "Daily" : reportRange === "week" ? "Weekly" : "Monthly"} breakdown · newest first`, "", ["Period", "Sales", "Revenue", "Cost of goods", "Expenses", "Net profit"], rows || emptyTable("Record sales and expenses to start building your report."))}`;
+        return `${pageHeader("The bigger picture", "Reports", "See profit and sales trends, plus your most profitable and best-selling products.", select)}
+          <div class="stats-grid">${statCard("Total revenue", money(salesTotal), `${sales.size} periods with sales`, "sales")}${statCard("Cost of goods sold", money([...sales.values()].reduce((sum, row) => sum + row.cogs, 0)), "Product costs on recorded sales", "purchases")}${statCard("Business expenses", money(expensesTotal), `${expenses.size} periods with expenses`, "expenses")}${statCard("Net profit", money(salesTotal - [...sales.values()].reduce((sum, row) => sum + row.cogs, 0) - expensesTotal), "Revenue less product costs and expenses", "reports")}</div>
+          ${productHighlights}
+          <div class="content-grid"><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">Revenue &amp; profit trend</h2><p class="panel-caption">Sales revenue and net profit over time</p></div></div><div class="chart-wrap" data-chart-range="${reportChartRange}">${renderChart(reportChartRange)}</div></section><section class="panel"><div class="panel-heading"><div><h2 class="panel-title">How to read your report</h2><p class="panel-caption">A simple view of your shop’s performance</p></div></div><div class="report-summary"><div><span>Revenue</span><strong>${money(salesTotal)}</strong></div><div><span>Expenses</span><strong>${money(expensesTotal)}</strong></div></div><p class="panel-caption" style="line-height:1.75;margin-top:18px">Net profit is calculated as <strong>sales revenue − cost of goods sold − business expenses</strong>. Purchases are tracked separately and do not count as an expense until the purchased goods are sold.</p></section></div><div style="height:15px"></div>${tableSection("Profit &amp; loss by period", `${reportRange === "day" ? "Daily" : reportRange === "week" ? "Weekly" : "Monthly"} breakdown · newest first`, "", ["Period", "Sales", "Revenue", "Cost of goods", "Expenses", "Net profit"], rows || emptyTable("Record sales and expenses to start building your report."))}`;
       }
       function render() {
         renderNavigation();
@@ -574,7 +686,7 @@
       function formValues(form) {
         return Object.fromEntries(new FormData(form).entries());
       }
-      function saveRecord(form) {
+      async function saveRecord(form) {
         const kind = form.dataset.kind, id = form.dataset.id;
         const values = formValues(form);
         const existingList = ({ sale: state.sales, purchase: state.purchases, expense: state.expenses, item: state.items })[kind];
@@ -617,12 +729,12 @@
         }
         if (old) Object.assign(old, record);
         else existingList.push(record);
-        if (!save()) { state = JSON.parse(previousState); return; }
+        if (!await save()) { state = JSON.parse(previousState); return; }
         document.getElementById("overlay").innerHTML = "";
         render();
         notify(old ? "Changes saved." : "Record added.");
       }
-      function deleteRecord(kind, id) {
+      async function deleteRecord(kind, id) {
         const list = ({ sale: state.sales, purchase: state.purchases, expense: state.expenses, item: state.items })[kind];
         const record = list.find((entry) => entry.id === id);
         if (!record) { notify("This record could not be found."); return; }
@@ -638,47 +750,55 @@
         if (kind === "item" && (state.sales.some((sale) => sale.itemId === id) || state.purchases.some((purchase) => purchase.itemId === id))) { notify("This product has sales or purchase history. Keep it in your inventory instead of deleting it."); return; }
         const index = list.findIndex((entry) => entry.id === id);
         const [removed] = list.splice(index, 1);
-        if (!save()) { state = JSON.parse(previousState); return; }
+        if (!await save()) { state = JSON.parse(previousState); return; }
         render();
         notify("Record deleted.");
       }
-      document.addEventListener("click", (event) => {
+      document.addEventListener("click", async (event) => {
         const target = event.target.closest("button,[data-backdrop]");
         if (!target) return;
+        if (target.id === "backup-data") { openBackupModal(); return; }
+        if (target.hasAttribute("data-export-backup")) { downloadBackup(); return; }
+        if (target.hasAttribute("data-select-backup")) { document.getElementById("backup-file").click(); return; }
         if (target.dataset.page) { page = target.dataset.page; searchTerm = ""; render(); return; }
         if (target.dataset.add) { openModal(target.dataset.add); return; }
         if (target.dataset.edit) { openModal(target.dataset.edit, target.dataset.id); return; }
         if (target.dataset.delete) { deleteRecord(target.dataset.delete, target.dataset.id); return; }
         if (target.hasAttribute("data-close") || (target.hasAttribute("data-backdrop") && event.target === target)) { document.getElementById("overlay").innerHTML = ""; }
-        if (target.id === "clear-data") {
+        if (target.id === "clear-data" || target.hasAttribute("data-reset-data")) {
+          const resetFromBackup = target.hasAttribute("data-reset-data");
           if (window.confirm("Reset all values to zero? This removes all products, sales, purchases and expenses saved in this browser. Your currency preference will remain.")) {
             const previousState = state;
             state = makeEmptyState();
-            if (save()) { page = "dashboard"; searchTerm = ""; render(); notify("All shop data cleared."); }
+            if (await save()) { if (resetFromBackup) document.getElementById("overlay").innerHTML = ""; page = "dashboard"; searchTerm = ""; render(); notify("All shop data cleared."); }
             else state = previousState;
           }
         }
       });
-      document.addEventListener("submit", (event) => {
+      document.addEventListener("submit", async (event) => {
         if (event.target.id !== "record-form") return;
         event.preventDefault();
         if (!event.target.reportValidity()) return;
-        saveRecord(event.target);
+        await saveRecord(event.target);
       });
-      document.addEventListener("change", (event) => {
+      document.addEventListener("change", async (event) => {
+        if (event.target.id === "backup-file") {
+          const file = event.target.files?.[0];
+          if (file) await restoreBackup(file);
+          event.target.value = "";
+          return;
+        }
         if (event.target.id === "currency-select") {
           const nextCurrency = event.target.value;
           if (!supportedCurrencies.has(nextCurrency)) return;
           const previousCurrency = currencyCode;
-          currencyCode = nextCurrency;
-          currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+          applyCurrency(nextCurrency);
           state.settings.currency = currencyCode;
-          if (save()) {
+          if (await save()) {
             render();
             notify(`Currency set to ${currencyCode}. Existing amounts were not converted.`);
           } else {
-            currencyCode = previousCurrency;
-            currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
+            applyCurrency(previousCurrency);
             state.settings.currency = previousCurrency;
             render();
           }
@@ -711,7 +831,8 @@
       });
       window.addEventListener("resize", fitCharts);
       render();
-      if (storageProblem) notify("Saved data could not be read. Showing an empty workspace; changes may not persist in this browser.");
+      requestPersistentStorage();
+      if (storageProblem) notify("Saved data could not be read. Showing an empty workspace; download a backup after restoring your data.");
     })();
   </script>
 </body>
