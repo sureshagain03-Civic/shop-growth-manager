@@ -1,47 +1,48 @@
 # ShopGrowth Manager
 
-A lightweight shop dashboard for recording sales, supplier purchases, running expenses and products in one place. It runs in a web browser and does not need an account, a server, or a software installation.
+A mobile-friendly shop dashboard for sales, purchases, expenses, products, inventory and profit reports. Create a local account with a user name and password. Accounts and shop records stay in the current phone's browser; there is no email verification, online account service, or cloud sync.
 
-## What it does
+## Features
 
 - **Overview:** revenue, gross profit, expenses, net profit, recent sales and stock alerts.
-- **Sales:** record and edit customer sales; stock on hand decreases automatically.
-- **Purchases:** record supplier orders; received quantities are added to stock.
+- **Sales and purchases:** record transactions and update stock automatically.
 - **Expenses:** categorize and track operating costs.
-- **Products:** keep all your shop’s product names in one list. Add a name by itself, then fill in stock and prices when you’re ready. Products are available in the sale and purchase forms.
-- **Inventory:** track quantities, unit costs, selling prices and low-stock levels alongside your product list.
-- **Reports:** review daily, weekly and monthly sales, cost of goods sold, expenses and net profit.
-- **Charts:** compare revenue and profit across selectable time ranges. Hover over the chart for point details.
-- **Currency:** choose from USD, EUR, GBP, JPY (Japanese yen), CNY (Chinese yuan), NPR (Nepalese rupee), INR, CAD, AUD or CHF. Your choice is saved in this browser.
-- **Search and mobile layout:** search the current list and use the app on a phone or desktop.
+- **Products and inventory:** manage product names, stock levels, unit costs, prices and low-stock alerts.
+- **Reports:** daily, weekly and monthly revenue, costs, expenses and net profit, with the highest gross-margin and best-selling products.
+- **Charts:** compare revenue and profit over time.
+- **Currency:** choose USD, EUR, GBP, JPY, CNY, NPR, INR, CAD, AUD or CHF. Changing the currency changes formatting only; it does not convert amounts.
+- **Local accounts:** create and sign in with a user name and password, without an email address or verification.
+- **Phone-only data:** account details and encrypted shop records save in the current phone's browser, separated by local account.
+- **Backups:** download a copy of shop records and restore it on the same or another phone.
 
-The app starts with an empty product list and zero totals. Add your own products and records as you use it. Use the reset button in the top bar to remove all products and transactions and return every total to zero; your currency preference is kept.
+The app starts with no products or transactions and all totals at zero. Use **Reset all data** in the backup menu to remove all products and records for the signed-in local account on this phone; the selected currency remains.
 
-## Your data and profit calculations
+## Saving on your phone
 
-Records are saved in your browser's local storage on the device you are using. The app does not upload business data to GitHub or another service. Data is not shared across browsers or devices, and clearing the browser's site data will remove it. Keep your browser profile available and do not enter sensitive customer payment details.
+After sign-in, records save automatically in that browser on that phone. Each local account gets a separate data space, and shop records are encrypted in browser storage using a key derived from the account password. User names and password-verification data are also stored on the phone. This is a local convenience feature, not a server-verified identity or a substitute for a secure device login.
 
-The currency selector changes how amounts are displayed; it does not convert values using exchange rates. If you change currency, existing and future amounts use the newly selected currency format.
+There is no password reset or account recovery. The account exists only in that browser on that phone; making the same user name on another phone creates a separate account. Clearing browser data can remove accounts and records.
+
+Use the **backup** button in the top bar and choose **Download backup** regularly. Backup JSON files contain **unencrypted shop records**, so keep them private and store them somewhere safe. To move records to another phone, create/sign in to a local account there, choose **Restore from backup**, and select the file. Restoring replaces the records for the active account in that browser. If a phone has records from the earlier no-login version, the first local account created on that phone will receive those records.
 
 - **Revenue** = quantity sold × selling price per unit.
 - **Gross profit** = revenue − cost of goods sold.
 - **Net profit** = revenue − cost of goods sold − recorded business expenses.
-- **Purchases** update inventory and are tracked separately; purchase costs are not deducted from profit until the purchased goods are sold.
+- **Purchases** add to inventory and are tracked separately; their costs are counted in profit when goods are sold.
+- **Highest gross margin** is ranked by each product's total gross profit divided by its revenue. **Best-selling product** is ranked by total recorded sales revenue; units sold are also shown.
 
-This is a simple record-keeping tool, not accounting or tax advice. Enter dates, costs and expenses accurately, and consult an accounting professional for official books and tax reporting.
+This is a simple record-keeping tool, not accounting or tax advice. For official books and tax reporting, consult an accounting professional.
 
 ## Deploy with GitHub Pages
 
-No build tools or packages are required. The included GitHub Actions workflow publishes this static site whenever changes are pushed to the repository's `main` branch.
+No build tools, packages, or authentication service are required. Push or merge the app files to the repository's `main` branch.
 
-1. Open the repository on GitHub and push or merge these files to `main`.
-2. In the repository, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **GitHub Actions** as the source.
-4. Open the **Actions** tab and wait for the **Deploy to GitHub Pages** workflow to finish successfully.
-5. Visit the site URL shown in **Settings → Pages**. For a typical GitHub account repository, the address is `https://YOUR-USERNAME.github.io/shop-growth-manager/`.
+1. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source.
+2. Open the **Actions** tab and wait for **Deploy to GitHub Pages** to finish successfully.
+3. Open the site URL shown in **Settings → Pages** on each phone.
 
 The first deployment may take a few minutes. Subsequent pushes to `main` publish updates automatically. If the workflow fails, open its run in the **Actions** tab to see the error.
 
 ## Run locally
 
-Open `index.html` in a modern browser. Browsers save local storage separately for a `file://` page and a deployed website, so locally entered data does not automatically move to the published site.
+Serve the repository with any local static web server and open its local HTTP address. Web Crypto requires a secure context; GitHub Pages uses HTTPS and is supported. Opening `index.html` directly as a `file://` URL may prevent account sign-in from working.
