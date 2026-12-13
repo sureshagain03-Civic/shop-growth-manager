@@ -1,6 +1,6 @@
 # ShopGrowth Manager
 
-A mobile-friendly shop dashboard for sales, purchases, expenses, products, inventory and profit reports. People create an account with their email and password, verify their email, then sign in. Shop records stay on that person's phone; Firebase is used only for account sign-in, not business data.
+A mobile-friendly shop dashboard for sales, purchases, expenses, products, inventory and profit reports. Create a local account with a user name and password. Accounts and shop records stay in the current phone's browser; there is no email verification, online account service, or cloud sync.
 
 ## Features
 
@@ -11,30 +11,19 @@ A mobile-friendly shop dashboard for sales, purchases, expenses, products, inven
 - **Reports:** daily, weekly and monthly revenue, costs, expenses and net profit, with the highest gross-margin and best-selling products.
 - **Charts:** compare revenue and profit over time.
 - **Currency:** choose USD, EUR, GBP, JPY, CNY, NPR, INR, CAD, AUD or CHF. Changing the currency changes formatting only; it does not convert amounts.
-- **Email accounts:** create an account, verify its email, sign in later, and request a password reset if needed.
-- **Phone-only data:** records save automatically on the current phone and are separated by signed-in account.
+- **Local accounts:** create and sign in with a user name and password, without an email address or verification.
+- **Phone-only data:** account details and encrypted shop records save in the current phone's browser, separated by local account.
 - **Backups:** download a copy of shop records and restore it on the same or another phone.
 
-The app starts with no products or transactions and all totals at zero. Use **Reset all data** in the backup menu to remove all products and records for the signed-in account on this phone; the selected currency remains.
-
-## Set up email sign-in
-
-Firebase Authentication verifies accounts and passwords. It does **not** receive shop records; those stay in the phone's browser storage.
-
-1. In the [Firebase Console](https://console.firebase.google.com/), create a project and add a **Web app**.
-2. Open **Build → Authentication → Get started → Sign-in method** and enable **Email/Password**.
-3. In **Authentication → Settings → Authorized domains**, add the GitHub Pages domain for this site (for example, `sureshagain03-civic.github.io`). Add `localhost` if you will test locally.
-4. In **Project settings → General → Your apps**, copy the web app's `apiKey`, `authDomain`, `projectId` and `appId` into the matching fields in `firebase-config.js`, replacing the `YOUR_...` placeholders.
-
-No Firestore database or Firestore rules are needed. Firebase web configuration is public client configuration, not a service-account credential. Do not put a service-account JSON file or private key in this repository, and never share your password.
+The app starts with no products or transactions and all totals at zero. Use **Reset all data** in the backup menu to remove all products and records for the signed-in local account on this phone; the selected currency remains.
 
 ## Saving on your phone
 
-After sign-in, records save automatically in that browser on that phone. Each account gets a separate local data space. Data is not uploaded or synchronized to other phones. If you sign in on another phone, its records will be separate until you restore a backup there.
+After sign-in, records save automatically in that browser on that phone. Each local account gets a separate data space, and shop records are encrypted in browser storage using a key derived from the account password. User names and password-verification data are also stored on the phone. This is a local convenience feature, not a server-verified identity or a substitute for a secure device login.
 
-Use the **backup** button in the top bar and choose **Download backup** regularly. Save the downloaded JSON file somewhere safe. To move records to another phone, sign in to the intended account there, choose **Restore from backup**, and select the file. Restoring replaces the records for that account in that browser. Browser settings, private browsing, or clearing site data can remove locally saved records, so keep a backup.
+There is no password reset or account recovery. The account exists only in that browser on that phone; making the same user name on another phone creates a separate account. Clearing browser data can remove accounts and records.
 
-If a phone has records from the earlier no-login version, the first verified account signed in on that phone will receive those existing records. After that, records are kept separately for each account.
+Use the **backup** button in the top bar and choose **Download backup** regularly. Backup JSON files contain **unencrypted shop records**, so keep them private and store them somewhere safe. To move records to another phone, create/sign in to a local account there, choose **Restore from backup**, and select the file. Restoring replaces the records for the active account in that browser. If a phone has records from the earlier no-login version, the first local account created on that phone will receive those records.
 
 - **Revenue** = quantity sold × selling price per unit.
 - **Gross profit** = revenue − cost of goods sold.
@@ -46,7 +35,7 @@ This is a simple record-keeping tool, not accounting or tax advice. For official
 
 ## Deploy with GitHub Pages
 
-No build tools or packages are required. First complete the Firebase setup above and replace the placeholders in `firebase-config.js`. Then push or merge the app files to `main`.
+No build tools, packages, or authentication service are required. Push or merge the app files to the repository's `main` branch.
 
 1. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source.
 2. Open the **Actions** tab and wait for **Deploy to GitHub Pages** to finish successfully.
@@ -56,4 +45,4 @@ The first deployment may take a few minutes. Subsequent pushes to `main` publish
 
 ## Run locally
 
-After configuring Firebase and adding `localhost` to its authorized domains, serve the repository with any local static web server and open its local HTTP address. Opening `index.html` directly as a `file://` URL may prevent email sign-in from working.
+Serve the repository with any local static web server and open its local HTTP address. Web Crypto requires a secure context; GitHub Pages uses HTTPS and is supported. Opening `index.html` directly as a `file://` URL may prevent account sign-in from working.

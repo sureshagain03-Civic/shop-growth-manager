@@ -275,20 +275,13 @@
   </div>
   <div id="overlay"></div>
   <div id="toast-region" aria-live="polite"></div>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="firebase-config.js"></script>
   <script>
     (() => {
       "use strict";
-      const STORAGE_KEY_PREFIX = "shopgrowth-manager-v2:";
+      const ACCOUNTS_KEY = "shopgrowth-local-accounts-v1";
+      const STORAGE_KEY_PREFIX = "shopgrowth-local-data-v1:";
       const LEGACY_STORAGE_KEY = "shopgrowth-manager-v1";
       const supportedCurrencies = new Set(["USD", "EUR", "GBP", "JPY", "CNY", "NPR", "INR", "CAD", "AUD", "CHF"]);
-      const firebaseConfig = window.SHOPGROWTH_FIREBASE_CONFIG || {};
-      const firebaseConfigured = ["apiKey", "authDomain", "projectId", "appId"].every((key) => {
-        const value = firebaseConfig[key];
-        return typeof value === "string" && value.trim() && !value.startsWith("YOUR_");
-      });
       let currencyCode = "USD";
       let currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
       const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -330,7 +323,7 @@
         ["inventory", "Products", "inventory"],
         ["reports", "Reports", "reports"]
       ];
-      const makeEmptyState = () => ({ settings: { currency: currencyCode }, items: [], sales: [], purchases: [], expenses: [] });
+      const makeEmptyState = (selectedCurrency = "USD") => ({ settings: { currency: selectedCurrency }, items: [], sales: [], purchases: [], expenses: [] });
       let page = "dashboard";
       let chartRange = "30";
       let reportRange = "month";
@@ -338,14 +331,15 @@
       let toastTimer;
       let storageProblem = false;
       let storageNotice = "";
+      let accountsReadProblem = false;
+      let saveQueue = Promise.resolve();
       let activeUid = null;
-      let firebaseAuth = null;
+      let activeEncryptionKey = null;
+      let localAccounts = [];
       let authMode = "sign-in";
       let authMessage = "";
       let authMessageIsError = false;
-      let pendingEmail = "";
-      let authGeneration = 0;
-      let authObserverRegistered = false;
+      let pendingUsername = "";
       const hasStateShape = (value) => value && typeof value === "object" && !Array.isArray(value)
         && Array.isArray(value.items) && Array.isArray(value.sales)
         && Array.isArray(value.purchases) && Array.isArray(value.expenses);
@@ -359,18 +353,64 @@
         currencyCode = supportedCurrencies.has(code) ? code : "USD";
         currency = new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode });
       };
-      const readLocalState = (uid) => {
+      const bytesToBase64 = (bytes) => {
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return window.btoa(binary);
+      };
+      const base64ToBytes = (value) => Uint8Array.from(window.atob(value), (char) => char.charCodeAt(0));
+      async function derivePasswordKey(password, salt) {
+        const material = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+        const bits = new Uint8Array(await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, 512));
+        const key = await window.crypto.subtle.importKey("raw", bits.slice(0, 32), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+        return { key, verifier: bytesToBase64(bits.slice(32)) };
+      }
+      async function encryptState(value, key) {
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const ciphertext = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(value)));
+        return { format: "shopgrowth-encrypted-state-v1", iv: bytesToBase64(iv), ciphertext: bytesToBase64(new Uint8Array(ciphertext)) };
+      }
+      async function decryptState(envelope, key) {
+        if (!envelope || envelope.format !== "shopgrowth-encrypted-state-v1") throw new Error("Saved account data has an unsupported format.");
+        const plaintext = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(envelope.iv) }, key, base64ToBytes(envelope.ciphertext));
+        const value = JSON.parse(new TextDecoder().decode(plaintext));
+        if (!hasStateShape(value)) throw new Error("Saved account data is incomplete.");
+        return normalizeState(value);
+      }
+      const readLocalAccounts = () => {
         try {
-          const userKey = `${STORAGE_KEY_PREFIX}${uid}`;
+          const saved = window.localStorage.getItem(ACCOUNTS_KEY);
+          if (!saved) return [];
+          const parsed = JSON.parse(saved);
+          if (!Array.isArray(parsed) || parsed.some((account) => !account || typeof account.id !== "string" || typeof account.username !== "string" || typeof account.normalizedUsername !== "string" || typeof account.salt !== "string" || typeof account.verifier !== "string")) {
+            throw new Error("The saved account list is not valid.");
+          }
+          return parsed;
+        } catch (error) {
+          storageProblem = true;
+          accountsReadProblem = true;
+          console.error("Could not read local account details.", error);
+          return [];
+        }
+      };
+      localAccounts = readLocalAccounts();
+      const saveLocalAccounts = () => {
+        try {
+          window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(localAccounts));
+          return true;
+        } catch (error) {
+          console.error("Could not save local account details.", error);
+          throw new Error("This phone could not save the account. Check available browser storage.");
+        }
+      };
+      const readLocalState = async (accountId, key) => {
+        try {
+          const userKey = `${STORAGE_KEY_PREFIX}${accountId}`;
           const saved = window.localStorage.getItem(userKey);
           if (saved !== null) {
-            const parsed = JSON.parse(saved);
-            if (!hasStateShape(parsed)) {
-              storageProblem = true;
-              console.error("Saved shop data has an unexpected format.");
-              return makeEmptyState();
-            }
-            return normalizeState(parsed);
+            return await decryptState(JSON.parse(saved), key);
           }
           const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
           if (!legacy) return makeEmptyState();
@@ -381,7 +421,7 @@
             return makeEmptyState();
           }
           const normalized = normalizeState(migrated);
-          window.localStorage.setItem(userKey, JSON.stringify(normalized));
+          window.localStorage.setItem(userKey, JSON.stringify(await encryptState(normalized, key)));
           window.localStorage.removeItem(LEGACY_STORAGE_KEY);
           storageNotice = "Existing shop data on this phone has been moved into this account.";
           return normalized;
@@ -392,18 +432,32 @@
         }
       };
       let state = makeEmptyState();
-      const save = () => {
-        if (!activeUid) {
-          notify("Sign in to save changes on this phone.");
-          return false;
+      const save = (replaceUnreadableData = false) => {
+        if (!activeUid || !activeEncryptionKey) return Promise.resolve(false);
+        if (storageProblem && !replaceUnreadableData) {
+          notify("Saved data could not be read. Restore a backup or reset the data before saving changes.");
+          return Promise.resolve(false);
         }
-        try {
-          window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${activeUid}`, JSON.stringify(state));
+        const stateSnapshot = JSON.parse(JSON.stringify(state));
+        const accountId = activeUid;
+        const encryptionKey = activeEncryptionKey;
+        const write = saveQueue.catch(() => false).then(async () => {
+          const encryptedState = await encryptState(stateSnapshot, encryptionKey);
+          window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${accountId}`, JSON.stringify(encryptedState));
+          storageProblem = false;
           return true;
+        });
+        saveQueue = write;
+        try {
+          return write.catch((error) => {
+            console.error("Could not save encrypted shop data in this browser.", error);
+            notify("Could not save your changes on this phone. Free up browser storage or download a backup, then try again.");
+            return false;
+          });
         } catch (error) {
           console.error("Could not save shop data in this browser.", error);
           notify("Could not save your changes on this phone. Free up browser storage or download a backup, then try again.");
-          return false;
+          return Promise.resolve(false);
         }
       };
       const notify = (message) => {
@@ -417,210 +471,112 @@
         const authShell = document.getElementById("auth-shell");
         document.getElementById("app-shell").hidden = true;
         authShell.hidden = false;
-        const brand = `<div class="auth-brand"><div class="brand-mark" aria-hidden="true">${icon("reports", 18)}</div><div class="brand-name">ShopGrowth<span>YOUR PRIVATE SHOP</span></div></div>`;
-        if (!firebaseConfigured || !window.firebase) {
-          const description = !firebaseConfigured
-            ? "Email sign-in is not connected yet. Set up Firebase Authentication to enable accounts."
-            : "Firebase sign-in could not load. Check your internet connection and refresh.";
-          authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">Account setup needed</h1><p class="auth-description">${description}</p><div class="auth-setup">Follow the Firebase Authentication steps in README.md. Shop records stay on this phone; Firebase receives account and sign-in information only.</div></section>`;
+        const brand = `<div class="auth-brand"><div class="brand-mark" aria-hidden="true">${icon("reports", 18)}</div><div class="brand-name">ShopGrowth<span>PHONE-ONLY SHOP DATA</span></div></div>`;
+        if (!window.crypto?.subtle || !window.crypto.getRandomValues) {
+          authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">Update your browser</h1><p class="auth-description">Local account sign-in needs a modern browser on a secure connection.</p></section>`;
+          return;
+        }
+        if (accountsReadProblem) {
+          authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">Could not read local accounts</h1><p class="auth-description">The saved account list could not be opened, so ShopGrowth will not overwrite it. Keep this browser data intact and restore it from a browser backup if available.</p></section>`;
           return;
         }
         if (authMode === "loading") {
-          authShell.innerHTML = `<section class="auth-card">${brand}<p class="auth-loading">Checking your account…</p></section>`;
-          return;
-        }
-        if (authMode === "verify") {
-          authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">Verify your email</h1><p class="auth-description">We sent a verification link to <strong>${esc(pendingEmail)}</strong>. Open it, then return here.</p>${authNotice()}<button class="button button-primary auth-submit" type="button" data-auth-action="check-verification">I’ve verified my email</button><div class="auth-links"><button type="button" data-auth-action="resend-verification">Resend verification email</button><button type="button" data-auth-action="sign-out">Use a different account</button></div></section>`;
-          return;
-        }
-        if (authMode === "error") {
-          authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">Couldn’t open your account</h1><p class="auth-description">Your records are still saved on this phone.</p>${authNotice()}<button class="button button-primary auth-submit" type="button" data-auth-action="retry">Try again</button><div class="auth-links"><button type="button" data-auth-action="sign-out">Sign out</button></div></section>`;
+          authShell.innerHTML = `<section class="auth-card">${brand}<p class="auth-loading">Opening your account…</p></section>`;
           return;
         }
         const signingUp = authMode === "sign-up";
-        authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">${signingUp ? "Create your account" : "Sign in"}</h1><p class="auth-description">${signingUp ? "Create an account with your email and password. Verify your email before opening your shop." : "Use the email and password from your account."}</p>${authNotice()}<form id="auth-form" data-mode="${signingUp ? "sign-up" : "sign-in"}"><div class="auth-fields">${signingUp ? `<div class="field"><label for="auth-username">User name</label><input id="auth-username" name="username" type="text" autocomplete="nickname" minlength="2" maxlength="40" required></div>` : ""}<div class="field"><label for="auth-email">Gmail or email</label><input id="auth-email" name="email" type="email" autocomplete="email" value="${esc(pendingEmail)}" required></div><div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signingUp ? "new-password" : "current-password"}" minlength="${signingUp ? "8" : "1"}" required></div></div><button class="button button-primary auth-submit" type="submit">${signingUp ? "Create account" : "Sign in"}</button></form><div class="auth-links">${signingUp ? "" : `<button type="button" data-auth-action="reset-password">Forgot password?</button>`}</div><p class="auth-switch">${signingUp ? "Already have an account?" : "First time here?"} <button type="button" data-auth-mode="${signingUp ? "sign-in" : "sign-up"}">${signingUp ? "Sign in" : "Create account"}</button></p></section>`;
+        authShell.innerHTML = `<section class="auth-card">${brand}<h1 class="auth-title">${signingUp ? "Create account" : "Sign in"}</h1><p class="auth-description">${signingUp ? "Choose a user name and password for this phone." : "Enter the user name and password saved on this phone."}</p>${authNotice()}<form id="auth-form" data-mode="${signingUp ? "sign-up" : "sign-in"}"><div class="auth-fields"><div class="field"><label for="auth-username">User name</label><input id="auth-username" name="username" type="text" autocomplete="username" maxlength="40" value="${esc(pendingUsername)}" required></div><div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signingUp ? "new-password" : "current-password"}" required></div></div><button class="button button-primary auth-submit" type="submit">${signingUp ? "Create account" : "Sign in"}</button></form><div class="backup-note">Accounts and shop records stay on this phone. Passwords cannot be reset. Download backups regularly to move records or recover after clearing browser data.</div><p class="auth-switch">${signingUp ? "Already have an account?" : "New to ShopGrowth?"} <button type="button" data-auth-mode="${signingUp ? "sign-in" : "sign-up"}">${signingUp ? "Sign in" : "Create account"}</button></p></section>`;
       }
-      const firebaseErrorMessage = (error) => {
-        const messages = {
-          "auth/email-already-in-use": "This email already has an account. Sign in instead.",
-          "auth/invalid-email": "Enter a valid email address.",
-          "auth/invalid-credential": "The email or password is not correct.",
-          "auth/user-not-found": "No account was found for this email.",
-          "auth/wrong-password": "The email or password is not correct.",
-          "auth/weak-password": "Choose a password with at least 8 characters.",
-          "auth/too-many-requests": "Too many attempts. Wait a little and try again.",
-          "auth/network-request-failed": "Could not reach the sign-in service. Check your internet connection.",
-          "auth/operation-not-allowed": "Email and password sign-in is not enabled in Firebase yet."
-        };
-        return messages[error?.code] || "The request could not be completed. Check your Firebase setup and try again.";
+      const passwordMatches = (savedVerifier, enteredVerifier) => {
+        if (savedVerifier.length !== enteredVerifier.length) return false;
+        let difference = 0;
+        for (let index = 0; index < savedVerifier.length; index += 1) {
+          difference |= savedVerifier.charCodeAt(index) ^ enteredVerifier.charCodeAt(index);
+        }
+        return difference === 0;
       };
-      async function handleAuthState(user) {
-        const generation = ++authGeneration;
-        document.getElementById("overlay").innerHTML = "";
-        activeUid = null;
-        state = makeEmptyState();
-        document.getElementById("app-shell").hidden = true;
-        if (!user) {
-          authMode = "sign-in";
-          authMessage = "";
-          authMessageIsError = false;
-          renderAuth();
-          return;
-        }
-        authMode = "loading";
-        renderAuth();
-        try {
-          await user.reload();
-          if (generation !== authGeneration) return;
-          if (!user.emailVerified) {
-            pendingEmail = user.email || pendingEmail;
-            authMode = "verify";
-            authMessage = "";
-            renderAuth();
-            return;
-          }
-          activeUid = user.uid;
-          storageProblem = false;
-          storageNotice = "";
-          state = readLocalState(user.uid);
-          applyCurrency(state.settings.currency);
-          state.settings.currency = currencyCode;
-          document.getElementById("profile-name").textContent = user.displayName || (user.email || "My shop").split("@")[0];
-          document.getElementById("profile-email").textContent = user.email || "Signed in";
-          document.getElementById("profile-avatar").textContent = (user.displayName || user.email || "SG").slice(0, 2).toUpperCase();
-          document.getElementById("app-shell").hidden = false;
-          document.getElementById("auth-shell").hidden = true;
-          authMode = "sign-in";
-          authMessage = "";
-          authMessageIsError = false;
-          render();
-          requestPersistentStorage();
-          if (storageProblem) notify("Saved data could not be read. Showing an empty workspace; restore a backup if you have one.");
-          else if (storageNotice) notify(storageNotice);
-        } catch (error) {
-          if (generation !== authGeneration) return;
-          console.error("Could not check the signed-in account.", error);
-          authMode = "error";
-          authMessage = "Check your internet connection, then try again.";
-          authMessageIsError = true;
-          renderAuth();
-        }
-      }
-      async function startAuthentication() {
-        if (!firebaseConfigured || !window.firebase) {
-          authMode = "setup";
-          renderAuth();
-          return;
-        }
-        try {
-          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-          firebaseAuth = firebase.auth();
-          await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-          firebaseAuth.onAuthStateChanged(handleAuthState, (error) => {
-            console.error("Firebase sign-in state could not be read.", error);
-            authObserverRegistered = false;
-            authMode = "error";
-            authMessage = "Could not check your account. Refresh the page and try again.";
-            authMessageIsError = true;
-            renderAuth();
-          });
-          authObserverRegistered = true;
-        } catch (error) {
-          console.error("Firebase Authentication could not be initialized.", error);
-          authMode = "error";
-          authMessage = "Sign-in could not be initialized. Check the Firebase web app settings and refresh.";
-          authMessageIsError = true;
-          renderAuth();
-        }
+      function openLocalAccount(account, key, loadedState) {
+        activeUid = account.id;
+        activeEncryptionKey = key;
+        state = loadedState;
+        pendingUsername = "";
+        applyCurrency(state.settings.currency);
+        state.settings.currency = currencyCode;
+        document.getElementById("profile-name").textContent = account.username;
+        document.getElementById("profile-email").textContent = "Saved on this phone";
+        document.getElementById("profile-avatar").textContent = account.username.slice(0, 2).toUpperCase();
+        document.getElementById("app-shell").hidden = false;
+        document.getElementById("auth-shell").hidden = true;
+        authMode = "sign-in";
+        authMessage = "";
+        authMessageIsError = false;
+        render();
+        requestPersistentStorage();
+        if (storageProblem) notify("Saved data could not be read. Showing an empty workspace; restore a backup if you have one.");
+        else if (storageNotice) notify(storageNotice);
       }
       async function submitAuthForm(form) {
         const values = Object.fromEntries(new FormData(form).entries());
-        const email = String(values.email || "").trim().toLowerCase();
-        pendingEmail = email;
-        let createdUser = null;
+        const username = String(values.username || "").trim();
+        const normalizedUsername = username.toLowerCase();
+        const password = String(values.password || "");
+        pendingUsername = username;
+        authMode = "loading";
+        authMessage = "";
+        renderAuth();
         try {
           if (form.dataset.mode === "sign-up") {
-            const username = String(values.username || "").trim();
-            if (username.length < 2) {
-              authMessage = "Enter a user name with at least 2 characters.";
-              authMessageIsError = true;
-              renderAuth();
-              return;
+            if (!username || !password) throw new Error("Enter a user name and password.");
+            if (localAccounts.some((account) => account.normalizedUsername === normalizedUsername)) {
+              throw new Error("That user name already exists on this phone. Choose another or sign in.");
             }
-            const credential = await firebaseAuth.createUserWithEmailAndPassword(email, values.password);
-            createdUser = credential.user;
-            await createdUser.updateProfile({ displayName: username });
-            authMode = "verify";
-            authMessage = "Your account is ready. Check your email for the verification link.";
-            authMessageIsError = false;
-            await createdUser.sendEmailVerification({ url: `${window.location.origin}${window.location.pathname}` });
-            renderAuth();
+            const salt = window.crypto.getRandomValues(new Uint8Array(16));
+            const { key, verifier } = await derivePasswordKey(password, salt);
+            const account = { id: uid(), username, normalizedUsername, salt: bytesToBase64(salt), verifier };
+            const previousAccounts = localAccounts;
+            localAccounts = [...localAccounts, account];
+            try {
+              saveLocalAccounts();
+            } catch (error) {
+              localAccounts = previousAccounts;
+              throw error;
+            }
+            storageProblem = false;
+            storageNotice = "";
+            const loadedState = await readLocalState(account.id, key);
+            openLocalAccount(account, key, loadedState);
             return;
           }
-          await firebaseAuth.signInWithEmailAndPassword(email, values.password);
+          const account = localAccounts.find((entry) => entry.normalizedUsername === normalizedUsername);
+          if (!account) throw new Error("User name or password is not correct.");
+          const { key, verifier } = await derivePasswordKey(password, base64ToBytes(account.salt));
+          if (!passwordMatches(account.verifier, verifier)) throw new Error("User name or password is not correct.");
+          storageProblem = false;
+          storageNotice = "";
+          const loadedState = await readLocalState(account.id, key);
+          openLocalAccount(account, key, loadedState);
         } catch (error) {
-          console.error("Firebase account request failed.", error);
-          authMode = createdUser ? "verify" : form.dataset.mode;
-          authMessage = createdUser
-            ? "Your account was created, but the verification email could not be sent. Use the resend button to try again."
-            : firebaseErrorMessage(error);
+          activeUid = null;
+          activeEncryptionKey = null;
+          state = makeEmptyState(currencyCode);
+          console.error("Local account sign-in failed.", error);
+          authMode = form.dataset.mode;
+          pendingUsername = username;
+          authMessage = error.message || "Could not open this local account.";
           authMessageIsError = true;
           renderAuth();
         }
       }
-      async function handleAuthAction(action) {
-        try {
-          if (action === "sign-out") {
-            await firebaseAuth.signOut();
-            return;
-          }
-          if (action === "retry") {
-            if (firebaseAuth.currentUser) await handleAuthState(firebaseAuth.currentUser);
-            else if (authObserverRegistered) { authMode = "sign-in"; renderAuth(); }
-            else await startAuthentication();
-            return;
-          }
-          if (action === "check-verification") {
-            const user = firebaseAuth.currentUser;
-            if (!user) { authMode = "sign-in"; renderAuth(); return; }
-            await user.reload();
-            if (!user.emailVerified) {
-              authMessage = "Your email is not verified yet. Open the link in your inbox, then try again.";
-              authMessageIsError = true;
-              renderAuth();
-              return;
-            }
-            await handleAuthState(user);
-            return;
-          }
-          if (action === "resend-verification") {
-            const user = firebaseAuth.currentUser;
-            if (!user) throw new Error("Sign in again to resend the verification email.");
-            await user.sendEmailVerification({ url: `${window.location.origin}${window.location.pathname}` });
-            authMessage = `A new verification link was sent to ${pendingEmail || user.email}.`;
-            authMessageIsError = false;
-            renderAuth();
-            return;
-          }
-          if (action === "reset-password") {
-            const email = document.getElementById("auth-email")?.value.trim();
-            if (!email) {
-              authMessage = "Enter your email address first.";
-              authMessageIsError = true;
-              renderAuth();
-              return;
-            }
-            await firebaseAuth.sendPasswordResetEmail(email);
-            authMessage = `Password reset instructions were sent to ${email}.`;
-            authMessageIsError = false;
-            renderAuth();
-          }
-        } catch (error) {
-          console.error("Firebase account action failed.", error);
-          authMessage = error.message || firebaseErrorMessage(error);
-          authMessageIsError = true;
-          renderAuth();
-        }
+      function signOutLocalAccount() {
+        activeUid = null;
+        activeEncryptionKey = null;
+        state = makeEmptyState(currencyCode);
+        document.getElementById("overlay").innerHTML = "";
+        document.getElementById("app-shell").hidden = true;
+        authMode = "sign-in";
+        authMessage = "";
+        authMessageIsError = false;
+        renderAuth();
       }
       const validRecord = (record, stringFields, numberFields) => record && typeof record === "object" && !Array.isArray(record)
         && stringFields.every((field) => typeof record[field] === "string")
@@ -638,7 +594,7 @@
         return normalizeState(backup.state);
       }
       function openBackupModal() {
-        document.getElementById("overlay").innerHTML = `<div class="modal-backdrop" data-backdrop><section class="modal" role="dialog" aria-modal="true" aria-labelledby="backup-title"><div class="modal-header"><div><h2 id="backup-title">Back up your shop data</h2><p>Your records are saved automatically in this phone’s browser.</p></div><button class="modal-close" type="button" data-close aria-label="Close dialog">×</button></div><div class="backup-note">A backup file helps you recover your records if you change phones, browsers, or clear browser data. Keep it somewhere safe.</div><div class="backup-actions"><button class="button button-primary" type="button" data-export-backup>Download backup</button><button class="button button-secondary" type="button" data-select-backup>Restore from backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div><p class="form-help" style="margin-top:13px">Restoring replaces the records in this browser with the backup’s records. It does not upload data or change another phone.</p><div class="modal-actions"><button class="button button-danger" type="button" data-reset-data>Reset all data</button><button class="button button-secondary" type="button" data-sign-out>Sign out</button><button class="button button-secondary" type="button" data-close>Done</button></div></section></div>`;
+        document.getElementById("overlay").innerHTML = `<div class="modal-backdrop" data-backdrop><section class="modal" role="dialog" aria-modal="true" aria-labelledby="backup-title"><div class="modal-header"><div><h2 id="backup-title">Back up your shop data</h2><p>Your records are saved automatically in this phone’s browser.</p></div><button class="modal-close" type="button" data-close aria-label="Close dialog">×</button></div><div class="backup-note">Backup JSON files contain unencrypted shop records. Keep them private and somewhere safe so you can recover your records if you change phones, browsers, or clear browser data.</div><div class="backup-actions"><button class="button button-primary" type="button" data-export-backup>Download backup</button><button class="button button-secondary" type="button" data-select-backup>Restore from backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div><p class="form-help" style="margin-top:13px">Restoring replaces the records in this browser with the backup’s records. It does not upload data or change another phone.</p><div class="modal-actions"><button class="button button-danger" type="button" data-reset-data>Reset all data</button><button class="button button-secondary" type="button" data-sign-out>Sign out</button><button class="button button-secondary" type="button" data-close>Done</button></div></section></div>`;
       }
       function downloadBackup() {
         const backup = { format: "shopgrowth-manager-backup", version: 1, exportedAt: new Date().toISOString(), state };
@@ -662,7 +618,7 @@
           state = restoredState;
           applyCurrency(state.settings.currency);
           state.settings.currency = currencyCode;
-          if (!save()) {
+          if (!await save(true)) {
             state = previousState;
             applyCurrency(previousCurrency);
             return;
@@ -1023,8 +979,7 @@
         const target = event.target.closest("button,[data-backdrop]");
         if (!target) return;
         if (target.dataset.authMode) { authMode = target.dataset.authMode; authMessage = ""; authMessageIsError = false; renderAuth(); return; }
-        if (target.dataset.authAction) { await handleAuthAction(target.dataset.authAction); return; }
-        if (target.id === "sign-out" || target.hasAttribute("data-sign-out")) { await handleAuthAction("sign-out"); return; }
+        if (target.id === "sign-out" || target.hasAttribute("data-sign-out")) { signOutLocalAccount(); return; }
         if (target.id === "backup-data") { openBackupModal(); return; }
         if (target.hasAttribute("data-export-backup")) { downloadBackup(); return; }
         if (target.hasAttribute("data-select-backup")) { document.getElementById("backup-file").click(); return; }
@@ -1037,8 +992,8 @@
           const resetFromBackup = target.hasAttribute("data-reset-data");
           if (window.confirm("Reset all values to zero? This removes all products, sales, purchases and expenses saved in this browser. Your currency preference will remain.")) {
             const previousState = state;
-            state = makeEmptyState();
-            if (await save()) { if (resetFromBackup) document.getElementById("overlay").innerHTML = ""; page = "dashboard"; searchTerm = ""; render(); notify("All shop data cleared."); }
+            state = makeEmptyState(currencyCode);
+            if (await save(true)) { if (resetFromBackup) document.getElementById("overlay").innerHTML = ""; page = "dashboard"; searchTerm = ""; render(); notify("All shop data cleared."); }
             else state = previousState;
           }
         }
@@ -1104,7 +1059,7 @@
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.getElementById("search").focus(); }
       });
       window.addEventListener("resize", fitCharts);
-      startAuthentication();
+      renderAuth();
     })();
   </script>
 </body>
